@@ -1,0 +1,23 @@
+# 하네스·학습 관리 자료 (로컬 전용)
+docs/harness.md
+docs/command-log.md
+reference/
+
+# 과제 명세 사본
+*.pdf
+
+# 증거 원본 (제출 방식 확정 후 재검토)
+evidence/
+
+# 시크릿·자격증명
+.env
+.env.*
+*.key
+*.pem
+id_*
+*_agent
+*_agent.pub
+
+# OS·편집기
+.DS_Store
+.vscode/
