@@ -21,3 +21,11 @@ id_*
 # OS·편집기
 .DS_Store
 .vscode/
+
+# 제공 앱(과정 자료 — 공개 저장소에 올리지 않음)
+*.zip
+agent-app*/
+agent-app-linux-*
+
+# 학습 자료(로컬 전용)
+docs/concepts.md
