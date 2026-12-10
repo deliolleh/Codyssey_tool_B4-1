@@ -1,0 +1,31 @@
+== 7. cron (2026-12-10 15:26:12, agent) ==
+$ sudo crontab -l -u agent-admin
+# monitor.sh 매분 실행 (B4-1). 화면 출력은 버리고, 오류(stderr)만 cron-error.log에 남긴다.
+* * * * * /opt/agent-app/bin/monitor.sh >/dev/null 2>>/var/log/agent-app/cron-error.log
+[PASS] 7-1 agent-admin crontab에 매분 monitor.sh 항목
+$ sudo crontab -l -u root ; grep -rl monitor.sh /etc/cron.d /etc/crontab
+no crontab for root
+(없음)
+[PASS] 7-2 root crontab·/etc/cron.d·/etc/crontab에는 없음
+$ systemctl is-active cron
+active
+[PASS] 7-3 cron 데몬 동작 중
+$ sudo journalctl -u cron --since "2026-12-10 15:23:12" | grep '(agent-admin) CMD (/opt/agent-app/bin/monitor.sh'
+Dec 10 15:24:01 agent CRON[5981]: (agent-admin) CMD (/opt/agent-app/bin/monitor.sh >/dev/null 2>>/var/log/agent-app/cron-error.log)
+Dec 10 15:25:01 agent CRON[6024]: (agent-admin) CMD (/opt/agent-app/bin/monitor.sh >/dev/null 2>>/var/log/agent-app/cron-error.log)
+Dec 10 15:26:01 agent CRON[6635]: (agent-admin) CMD (/opt/agent-app/bin/monitor.sh >/dev/null 2>>/var/log/agent-app/cron-error.log)
+$ sudo awk '$0 >= "[2026-12-10 15:23:12"' /var/log/agent-app/monitor.log   (기준 시각 이후 로그 줄)
+[2026-12-10 15:24:02] [WARNING] MEM threshold exceeded (12.4% > 10%)
+[2026-12-10 15:24:02] PID:4678 CPU:3.5% MEM:12.4% DISK_USED:16%
+[2026-12-10 15:25:02] [WARNING] MEM threshold exceeded (12.3% > 10%)
+[2026-12-10 15:25:02] PID:4678 CPU:1.5% MEM:12.3% DISK_USED:16%
+[2026-12-10 15:26:02] [WARNING] MEM threshold exceeded (11.1% > 10%)
+[2026-12-10 15:26:02] PID:4678 CPU:3.2% MEM:11.1% DISK_USED:16%
+  15:24  cron 실행 → 정상 줄 1개
+  15:25  cron 실행 → 정상 줄 1개
+[PASS] 7-4 cron이 agent-admin으로 매분 실행되고, 실행한 분마다 로그가 정확히 1줄 증가(지난 2분)
+[PASS] 7-5 cron 실행분이 정상 형식이고 방화벽 'status unknown' 오판 없음
+$ sudo ls -l /var/log/agent-app/cron-error.log ; sudo cat /var/log/agent-app/cron-error.log
+-rw-rw----+ 1 agent-admin agent-core 0 Dec  7 14:54 /var/log/agent-app/cron-error.log
+[PASS] 7-6 cron 실패 확인 경로(cron-error.log) 존재 — 크기 0바이트(0 = 실패 없음)
+== 결과: PASS 6 / FAIL 0 ==

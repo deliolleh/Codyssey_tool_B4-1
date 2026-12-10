@@ -6,8 +6,8 @@ reference/
 # 과제 명세 사본
 *.pdf
 
-# 증거 원본 (제출 방식 확정 후 재검토)
-evidence/
+# 증거 원본(작업용) — 제출본은 docs/evidence/에 복사해 커밋
+/evidence/
 
 # 시크릿·자격증명
 .env

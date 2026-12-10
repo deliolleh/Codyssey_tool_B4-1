@@ -1,0 +1,31 @@
+== 6. monitor.sh 실행 (2026-12-10 15:26:19, agent) ==
+$ sudo ls -l /opt/agent-app/bin/monitor.sh
+-rwxr-x--- 1 agent-dev agent-core 6363 Dec  7 11:56 /opt/agent-app/bin/monitor.sh
+[PASS] 6-1 agent-dev:agent-core 750
+$ sudo bash -n /opt/agent-app/bin/monitor.sh && echo 'bash -n: OK'
+bash -n: OK
+[PASS] 6-2 문법 검사 통과
+$ sudo -u agent-test cat /opt/agent-app/bin/monitor.sh 2>&1 | head -1
+cat: /opt/agent-app/bin/monitor.sh: Permission denied
+[PASS] 6-3 agent-test는 읽기·실행 거부
+$ sudo -u agent-admin /opt/agent-app/bin/monitor.sh
+====== SYSTEM MONITOR RESULT ======
+
+[HEALTH CHECK]
+Checking process 'agent-app-linux'... [OK] (PID: 4678)
+Checking port 15034... [OK]
+
+[STATUS CHECK]
+Checking firewall (UFW)... [OK] (active)
+
+[RESOURCE MONITORING]
+CPU Usage : 14.6%
+MEM Usage : 9.9%
+DISK Used : 16%
+
+
+[INFO] Log appended: /var/log/agent-app/monitor.log
+(exit 0)
+[PASS] 6-4 agent-admin 실행 exit 0 (프로세스·포트 정상)
+[PASS] 6-5 방화벽 점검이 agent-admin 권한으로 동작해 active로 판정
+== 결과: PASS 5 / FAIL 0 ==

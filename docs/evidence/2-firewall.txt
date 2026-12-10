@@ -1,0 +1,28 @@
+== 2. 방화벽 (UFW) (2026-12-10 15:25:35, agent) ==
+$ sudo ufw status verbose
+Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), disabled (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+20022/tcp                  ALLOW IN    192.168.252.0/24          
+15034/tcp                  ALLOW IN    Anywhere                  
+15034/tcp (v6)             ALLOW IN    Anywhere (v6)             
+
+[PASS] 2-1 방화벽 활성
+[PASS] 2-2 기본 인바운드 차단
+허용 규칙 포트: 15034/tcp 20022/tcp 
+[PASS] 2-3 인바운드 허용은 20022/tcp, 15034/tcp뿐(v6 쌍 포함)
+$ grep '^ENABLED' /etc/ufw/ufw.conf; systemctl is-enabled ufw
+ENABLED=yes
+enabled
+[PASS] 2-4 재부팅 후에도 활성(ENABLED=yes + ufw 서비스 enabled)
+== 결과: PASS 4 / FAIL 0 ==
+== 2-mac. 외부(맥)에서 본 포트 (2026-12-10 15:25:36) ==
+$ nc -z 192.168.252.2 20022 → 열림
+[PASS] 2-5 20022 외부 접속 가능
+$ nc -z 192.168.252.2 22 → 닫힘/차단
+[PASS] 2-6 22는 외부에서 닫힘
+(15034는 접속 시험 생략 — 앱이 연결을 받지 않아 시험이 대기열을 채움. 허용 여부는 2-3 UFW 규칙으로 판정)

@@ -1,0 +1,18 @@
+== 1. SSH (20022, root 원격 차단) (2026-12-10 15:25:28, agent) ==
+$ sudo ss -tlnp | grep sshd
+LISTEN 0      128          0.0.0.0:20022      0.0.0.0:*    users:(("sshd",pid=755,fd=3))            
+LISTEN 0      128             [::]:20022         [::]:*    users:(("sshd",pid=755,fd=4))            
+[PASS] 1-1 sshd가 20022에서 LISTEN
+[PASS] 1-2 22에서는 LISTEN 안 함
+$ sudo sshd -T | grep -Ei '^(port|permitrootlogin) '
+port 20022
+permitrootlogin no
+[PASS] 1-3 적용된 값 port 20022, permitrootlogin no
+$ sudo sshd -t && echo 'sshd -t: OK'
+sshd -t: OK
+[PASS] 1-4 설정 문법 검사 통과
+$ ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -p 20022 root@127.0.0.1 true
+root@127.0.0.1: Permission denied (publickey).
+[PASS] 1-5 root SSH 로그인 거부(보조 — 차단의 근거는 1-3의 permitrootlogin no)
+(일반 계정 20022 접속 성공 = 이 검사 자체가 ubuntu@20022로 접속해 실행 중)
+== 결과: PASS 5 / FAIL 0 ==

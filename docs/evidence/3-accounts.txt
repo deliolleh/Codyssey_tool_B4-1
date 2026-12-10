@@ -1,0 +1,19 @@
+== 3. 계정·그룹 (2026-12-10 15:25:45, agent) ==
+$ id agent-admin; id agent-dev; id agent-test
+uid=1001(agent-admin) gid=1003(agent-admin) groups=1003(agent-admin),1001(agent-common),1002(agent-core)
+uid=1002(agent-dev) gid=1004(agent-dev) groups=1004(agent-dev),1001(agent-common),1002(agent-core)
+uid=1003(agent-test) gid=1005(agent-test) groups=1005(agent-test),1001(agent-common)
+[PASS] 3-1 세 계정 존재, uid ≠ 0
+$ getent group agent-common agent-core
+agent-common:x:1001:agent-admin,agent-dev,agent-test
+agent-core:x:1002:agent-admin,agent-dev
+[PASS] 3-2 agent-common = admin·dev·test
+[PASS] 3-3 agent-core = admin·dev (test 아님)
+$ sudo -l -U agent-admin | tail -2; sudo -l -U agent-dev | tail -1; sudo -l -U agent-test | tail -1
+User agent-admin may run the following commands on agent:
+    (root) NOPASSWD: /usr/sbin/ufw status
+User agent-dev is not allowed to run sudo on agent.
+User agent-test is not allowed to run sudo on agent.
+[PASS] 3-4 agent-admin은 'ufw status' 한 명령만 sudo
+[PASS] 3-5 agent-dev·agent-test는 sudo 없음
+== 결과: PASS 5 / FAIL 0 ==

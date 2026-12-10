@@ -1,0 +1,17 @@
+== 0. 실습 환경 (2026-12-10 15:25:22, agent) ==
+$ grep -E '^(PRETTY_NAME|VERSION_ID)=' /etc/os-release; uname -m
+PRETTY_NAME="Ubuntu 22.04.5 LTS"
+VERSION_ID="22.04"
+aarch64
+[PASS] 0-1 Ubuntu 22.04
+[PASS] 0-2 aarch64(arm64) — 제공 앱 arm64 빌드 사용
+$ sudo ls -l /opt/agent-app/app/
+total 7364
+-rwxr-x--- 1 root agent-core 7537848 Dec  5 14:38 agent-app-linux-arm64
+[PASS] 0-3 제공 앱(arm64)이 환경 안에 있음
+$ systemctl is-active ssh cron; command -v ufw
+active
+active
+/usr/sbin/ufw
+[PASS] 0-4 sshd·cron 동작, ufw 설치
+== 결과: PASS 4 / FAIL 0 ==
