@@ -1,0 +1,10 @@
+header "3. 계정·그룹"
+show "id agent-admin; id agent-dev; id agent-test"
+ok=0; for u in agent-admin agent-dev agent-test; do [ "$(id -u $u 2>/dev/null)" -gt 0 ] 2>/dev/null || ok=1; done; result $ok "3-1 세 계정 존재, uid ≠ 0"
+show "getent group agent-common agent-core"
+[ "$(getent group agent-common | cut -d: -f4 | tr ',' '\n' | sort | tr '\n' ' ')" = "agent-admin agent-dev agent-test " ]; result $? "3-2 agent-common = admin·dev·test"
+[ "$(getent group agent-core | cut -d: -f4 | tr ',' '\n' | sort | tr '\n' ' ')" = "agent-admin agent-dev " ]; result $? "3-3 agent-core = admin·dev (test 아님)"
+show "sudo -l -U agent-admin | tail -2; sudo -l -U agent-dev | tail -1; sudo -l -U agent-test | tail -1"
+sudo -l -U agent-admin | grep -q 'NOPASSWD: /usr/sbin/ufw status$' && [ "$(sudo -l -U agent-admin | grep -c '^ *(')" -eq 1 ]; result $? "3-4 agent-admin은 'ufw status' 한 명령만 sudo"
+sudo -l -U agent-dev | grep -q 'not allowed' && sudo -l -U agent-test | grep -q 'not allowed'; result $? "3-5 agent-dev·agent-test는 sudo 없음"
+footer

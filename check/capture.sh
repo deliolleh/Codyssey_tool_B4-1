@@ -1,0 +1,53 @@
+#!/bin/bash
+# 증거 스크린샷(결정 0-3②) — 맥 Terminal 창에서 ./check.sh <섹션>을 실행하고 그 창만 캡처한다.
+# 사용: check/capture.sh [섹션 ...]   (기본: 전체)
+# 결과: evidence/<섹션>.png (+ check.sh가 같은 실행에서 남긴 evidence/<섹션>.txt)
+# 필요: 이 스크립트를 실행하는 앱에 '화면 및 시스템 오디오 녹음' 권한
+cd "$(dirname "$0")/.." || exit 1
+TASK=$(pwd)
+ALL=(0-env 1-ssh 2-firewall 3-accounts 4-dirs 5-app 6-log 7-cron 6-monitor)  # 6-monitor(수동 실행)는 7-cron 판정에 섞이지 않게 마지막
+[ $# -gt 0 ] && SECTIONS=("$@") || SECTIONS=("${ALL[@]}")
+TMP=$(mktemp -d)
+failed=()
+
+term() { osascript -e "tell application \"Terminal\"" -e "$1" -e "end tell" 2>/dev/null; }
+
+for s in "${SECTIONS[@]}"; do
+    title="B4-1 evidence $s"
+    # 창 준비(크기·제목) → go 신호 → 화면·스크롤 기록 지우고 검사 실행 → done 신호 → close 신호까지 대기
+    cat > "$TMP/$s.command" <<CMD
+#!/bin/zsh
+printf '\\e]0;%s\\a' "$title"
+touch "$TMP/$s.ready"
+while [ ! -f "$TMP/$s.go" ]; do sleep 0.2; done
+printf '\\e[3J\\e[H\\e[2J'
+cd "$TASK" && ./check.sh $s
+touch "$TMP/$s.done"
+while [ ! -f "$TMP/$s.close" ]; do sleep 0.5; done
+CMD
+    chmod +x "$TMP/$s.command"
+    open -a Terminal "$TMP/$s.command"
+    for i in $(seq 1 60); do [ -f "$TMP/$s.ready" ] && break; sleep 0.5; done
+    wid=$(term "set w to first window whose name contains \"$title\"
+set t to selected tab of w
+set number of columns of t to 120
+set number of rows of t to 60
+return id of w")
+    sleep 0.5; touch "$TMP/$s.go"
+    for i in $(seq 1 120); do [ -f "$TMP/$s.done" ] && break; sleep 0.5; done
+    sleep 1
+    # 창 안의 출력 영역만 좌표로 캡처한다(제목 표시줄의 사용자명·경로는 찍지 않음, 높이는 출력 줄 수만큼)
+    b=$(term "get bounds of window id $wid")            # 왼쪽, 위, 오른쪽, 아래 (포인트)
+    IFS=', ' read -r L T R B <<< "$b"
+    TB=28; PAD=4                                         # 제목 표시줄 높이, 위 여백
+    lh=$(awk -v h=$((B-T-TB-PAD*2)) 'BEGIN{printf "%.3f", h/60}')
+    n=$(( $(wc -l < "evidence/$s.txt") + 3 ))
+    ch=$(awk -v n=$n -v lh=$lh -v p=$PAD 'BEGIN{printf "%d", n*lh + p*2 + 2}')
+    [ $ch -gt $((B-T-TB)) ] && ch=$((B-T-TB))
+    if [ -n "$wid" ] && screencapture -x -R "$L,$((T+TB)),$((R-L)),$ch" "evidence/$s.png" 2>/dev/null; then echo "캡처: evidence/$s.png"
+    else echo "캡처 실패: $s"; failed+=("$s"); fi
+    touch "$TMP/$s.close"; sleep 1
+    [ -n "$wid" ] && term "close window id $wid" >/dev/null
+done
+rm -rf "$TMP"
+[ ${#failed[@]} -eq 0 ] && echo "### 캡처 전부 성공" || echo "### 캡처 실패: ${failed[*]} — 학습자 직접 캡처 대상"

@@ -1,0 +1,12 @@
+header "6. monitor.sh 실행"
+show "sudo ls -l /opt/agent-app/bin/monitor.sh"
+[ "$(sudo stat -c '%U:%G %A' /opt/agent-app/bin/monitor.sh)" = "agent-dev:agent-core -rwxr-x---" ]; result $? "6-1 agent-dev:agent-core 750"
+show "sudo bash -n /opt/agent-app/bin/monitor.sh && echo 'bash -n: OK'"
+sudo bash -n /opt/agent-app/bin/monitor.sh; result $? "6-2 문법 검사 통과"
+show "sudo -u agent-test cat /opt/agent-app/bin/monitor.sh 2>&1 | head -1"
+! sudo -u agent-test test -r /opt/agent-app/bin/monitor.sh && ! sudo -u agent-test test -x /opt/agent-app/bin/monitor.sh; result $? "6-3 agent-test는 읽기·실행 거부"
+echo "\$ sudo -u agent-admin /opt/agent-app/bin/monitor.sh"
+out=$(sudo -u agent-admin /opt/agent-app/bin/monitor.sh 2>&1); rc=$?; echo "$out"; echo "(exit $rc)"
+[ $rc -eq 0 ]; result $? "6-4 agent-admin 실행 exit 0 (프로세스·포트 정상)"
+echo "$out" | grep -qF 'Checking firewall (UFW)... [OK] (active)'; result $? "6-5 방화벽 점검이 agent-admin 권한으로 동작해 active로 판정"
+footer

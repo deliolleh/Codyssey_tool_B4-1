@@ -1,0 +1,13 @@
+header "1. SSH (20022, root 원격 차단)"
+show "sudo ss -tlnp | grep sshd"
+sudo ss -tlnp | grep sshd | grep -q ':20022 '; result $? "1-1 sshd가 20022에서 LISTEN"
+o22=$(sudo ss -tlnH 'sport = :22'); rc=$?; [ $rc -eq 0 ] && [ -z "$o22" ]; result $? "1-2 22에서는 LISTEN 안 함"
+show "sudo sshd -T | grep -Ei '^(port|permitrootlogin) '"
+t=$(sudo sshd -T); echo "$t" | grep -qx 'port 20022' && echo "$t" | grep -qx 'permitrootlogin no'; result $? "1-3 적용된 값 port 20022, permitrootlogin no"
+show "sudo sshd -t && echo 'sshd -t: OK'"
+sudo sshd -t; result $? "1-4 설정 문법 검사 통과"
+echo "\$ ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -p 20022 root@127.0.0.1 true"
+e=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -p 20022 root@127.0.0.1 true 2>&1); rc=$?; echo "$e"
+[ $rc -ne 0 ] && echo "$e" | grep -q 'Permission denied'; result $? "1-5 root SSH 로그인 거부(보조 — 차단의 근거는 1-3의 permitrootlogin no)"
+echo "(일반 계정 20022 접속 성공 = 이 검사 자체가 ubuntu@20022로 접속해 실행 중)"
+footer
