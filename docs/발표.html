@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>B4-1 시연 화면</title>
+<style>
+/* 레이아웃: 터미널(demo.sh) 옆 절반 화면용 세로 한 장면. 위에서부터 단계 표시 → 그림(자동 재생) → 이번 단계 명령 → 확인 포인트 */
+:root {
+  --bg:#eef1f4; --panel:#ffffff; --ink:#14202b; --muted:#5b6b78; --line:#d3dbe2;
+  --ok:#17804f; --ok-soft:#dcf1e6; --warn:#a86e00; --warn-soft:#fbf0d6; --err:#c03a2b; --err-soft:#fbe3e0;
+  --accent:#2a5fd6; --accent-soft:#e3ebfc; --code:#e6eaee;
+  --gutter:64px; --top:40px;
+  --sans:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;
+  --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0f1419; --panel:#161d24; --ink:#e6edf3; --muted:#8d9ba8; --line:#28333d;
+  --ok:#43c383; --ok-soft:#14301f; --warn:#e3a83a; --warn-soft:#33280f; --err:#f2766b; --err-soft:#3a1d1a;
+  --accent:#78a2ff; --accent-soft:#1a2740; --code:#1d252d; color-scheme:dark; } }
+:root[data-theme="dark"] {
+  --bg:#0f1419; --panel:#161d24; --ink:#e6edf3; --muted:#8d9ba8; --line:#28333d;
+  --ok:#43c383; --ok-soft:#14301f; --warn:#e3a83a; --warn-soft:#33280f; --err:#f2766b; --err-soft:#3a1d1a;
+  --accent:#78a2ff; --accent-soft:#1a2740; --code:#1d252d; color-scheme:dark; }
+* { box-sizing:border-box; }
+html, body { height:100%; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:var(--sans); }
+.deck { height:100%; display:flex; flex-direction:column; }
+.scene { flex:1; overflow:auto; display:flex; flex-direction:column; padding-block:var(--top) var(--top);   /* 위아래 여백 같게 */ padding-left:max(var(--gutter), env(safe-area-inset-left,0px)); padding-right:max(var(--gutter), env(safe-area-inset-right,0px)); }
+@media (max-width:699px) { :root { --gutter:20px !important; --top:16px !important; } }
+.toast { position:fixed; left:50%; bottom:calc(64px + env(safe-area-inset-bottom,0px)); transform:translateX(-50%); background:var(--ink); color:var(--bg); font:600 13px var(--mono); border-radius:8px; padding:6px 12px; opacity:0; transition:opacity .2s; pointer-events:none; }
+.toast.show { opacity:1; }
+/* 배치 규칙: 머리(내용만큼) / 그림 상자(남은 높이 전부) / 명령·포인트(내용만큼). 간격은 남는 공간을 나눠 쓴다 */
+.inner { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); gap:12px; }
+.inner.two { grid-template-rows:auto auto auto; align-content:start; }   /* 좁은 창: 그림은 내용만큼, 설정 블록이 대신 줄어듦 */
+@media (max-width:999px) { .cmds pre.cfg { max-height:30vh; } .inner.two > .vis { min-height:auto; max-height:none; } }
+/* 좁은 창: '이번 단계 명령'과 '설정한 것'을 탭으로 — 한 번에 하나만 */
+.ctabs { display:none; gap:6px; }
+.ctabs button { font:600 12px var(--mono); color:var(--muted); background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:3px 10px; cursor:pointer; }
+.ctabs button.on { color:var(--bg); background:var(--ink); border-color:var(--ink); }
+@media (max-width:999px) { .side.tabbed .ctabs { display:flex; } .side.tabbed .cmds h2 { display:none; }
+  .side.tabbed[data-tab="run"] .cmds.cfgbox, .side.tabbed[data-tab="cfg"] .cmds.runbox { display:none; } }   /* 좁은 창: 그림 상자는 내용보다 작아지지 않는다 */
+.inner > .head { display:flex; flex-direction:column; gap:6px; }
+.vis > .checks { flex:1; min-height:0; overflow:auto; }
+.checks > div { display:flex; flex-direction:column; justify-content:space-between; }
+.side { display:flex; flex-direction:column; gap:12px; min-width:0; }
+/* 넓은 창: 왼쪽 그림, 오른쪽 명령·확인 포인트 */
+@media (min-width:1000px) { .inner.two { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); }
+  .inner.two > .head { grid-column:1 / -1; } .inner.two > .side { align-self:start; } }
+.top { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+.kicker { font:600 13px/1 var(--mono); color:var(--accent); letter-spacing:.05em; }
+.livebadge { font:600 12px var(--mono); border-radius:6px; padding:3px 7px; border:1px solid var(--line); color:var(--muted); }
+.example {  font-size:13px; color:var(--warn); font-weight:600; }
+.livebadge.on { color:var(--ok); border-color:var(--ok); background:var(--ok-soft); }
+.stepno { font:700 13px/1 var(--mono); color:var(--bg); background:var(--ink); border-radius:6px; padding:4px 7px; }
+h1 { font-size:clamp(20px,2.6vw,28px); font-weight:800; letter-spacing:-.02em; line-height:1.25; margin:0; text-wrap:balance; }
+.vis { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; min-width:0; min-height:0;
+  display:flex; flex-direction:column; justify-content:flex-start; gap:12px;
+  align-self:start; max-height:100%; }                 /* 기본: 내용만큼, 화면을 넘으면 그림이 줄어듦 */
+.inner.fill > .vis { align-self:stretch; justify-content:space-evenly; }   /* 내용이 많은 장면만 아래까지 채움 */
+.vis > * { margin:0 !important; }
+.vis > svg, .vis > .grow { flex:0 1 auto; min-height:120px; max-height:100%; width:100%; height:auto; }   /* 그림은 필요한 만큼, 모자라면 비율 유지로 줄어듦 */
+.cmds h2, .point h2 { margin:0 0 6px; font:600 12px var(--mono); color:var(--muted); letter-spacing:.06em; }
+.cmds pre.cfg { border-left:3px solid var(--accent); max-height:38vh; overflow:auto; }
+.cmds pre.cfg .cm { color:var(--muted); } .cmds pre.cfg .add { color:var(--ok); } .cmds pre.cfg .del { color:var(--err); }
+.cmds pre { margin:0; background:var(--code); border-radius:10px; padding:8px 10px; font:12.5px/1.5 var(--mono); white-space:pre-wrap; word-break:break-all; }
+.cmds .p { color:var(--muted); user-select:none; }
+.point p { margin:0; font-size:15px; line-height:1.5; }
+.foot { border-top:1px solid var(--line); background:var(--panel); padding-block:8px calc(8px + env(safe-area-inset-bottom,0px)); padding-left:max(var(--gutter), env(safe-area-inset-left,0px)); padding-right:max(var(--gutter), env(safe-area-inset-right,0px)); display:flex; align-items:center; gap:10px; font:13px var(--mono); color:var(--muted); }
+.foot button { font:13px var(--sans); color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:4px 11px; cursor:pointer; }
+.foot button:disabled { opacity:.4; cursor:default; }
+.dots { display:flex; gap:5px; flex:1; flex-wrap:wrap; }
+.dots i { width:8px; height:8px; border-radius:50%; background:var(--line); cursor:pointer; }
+.dots i.on { background:var(--accent); }
+button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+a { color:var(--accent); }
+code { font-family:var(--mono); font-size:.92em; background:var(--code); border-radius:4px; padding:0 4px; white-space:nowrap; }
+
+/* 공통 상태 표현: monitor.sh의 [OK]/[WARNING]/[ERROR]와 같은 색 */
+.card { border:2px solid var(--line); border-radius:12px; padding:8px 10px; background:var(--panel); transition:border-color .3s, background .3s, opacity .3s, transform .3s; }
+.card.ok { border-color:var(--ok); background:var(--ok-soft); }
+.card.warn { border-color:var(--warn); background:var(--warn-soft); }
+.card.err { border-color:var(--err); background:var(--err-soft); }
+.card.dim { opacity:.4; }
+.card .t { font:700 15px var(--mono); }
+.card .s { font-size:13px; color:var(--muted); margin-top:2px; }
+.card .r { font-weight:800; font-size:14px; margin-top:6px; min-height:1.2em; }
+.card.ok .r { color:var(--ok); } .card.warn .r { color:var(--warn); } .card.err .r { color:var(--err); }
+.row { display:flex; gap:10px; flex-wrap:wrap; } .row > * { flex:1 1 150px; min-width:0; }
+.col { display:flex; flex-direction:column; gap:8px; }
+.arrow { align-self:center; flex:0 0 auto !important; color:var(--muted); font-size:20px; }
+.chip { display:inline-block; font:600 14px var(--mono); border:1.5px solid var(--line); border-radius:999px; padding:5px 12px; margin:0 6px 8px 0; opacity:0; transform:translateY(6px); transition:all .35s; }
+.chip.show { opacity:1; transform:none; }
+.chip.acc { border-color:var(--accent); background:var(--accent-soft); }
+.shake { animation:shake .45s; }
+@keyframes shake { 0%,100% { transform:translateX(0); } 20%,60% { transform:translateX(-7px); } 40%,80% { transform:translateX(7px); } }
+.badge { display:inline-block; font:700 12px var(--mono); border-radius:6px; padding:2px 7px; }
+.badge.ok { background:var(--ok); color:var(--bg); } .badge.err { background:var(--err); color:var(--bg); } .badge.warn { background:var(--warn); color:var(--bg); }
+.fade { opacity:0; transition:opacity .35s, transform .35s; transform:translateY(6px); } .fade.show { opacity:1; transform:none; }
+table.cmp { width:100%; border-collapse:collapse; font:13px var(--mono); }
+table.cmp th, table.cmp td { text-align:left; padding:5px 6px; border-bottom:1px solid var(--line); word-break:break-all; }
+table.cmp th { color:var(--muted); font-weight:600; }
+.no { color:var(--err); font-weight:700; } .yes { color:var(--ok); }
+.clock { font:800 44px var(--mono); letter-spacing:.02em; }
+.clock.wake { color:var(--accent); }
+.log { background:var(--code); border-radius:10px; padding:10px 12px; font:12.5px/1.6 var(--mono); overflow:hidden; }
+.log div { white-space:pre-wrap; word-break:break-all; }
+.log .new { color:var(--ok); font-weight:700; }
+.count { font:800 28px var(--mono); }
+.introgrid { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); gap:12px; }
+.introgrid > div:last-child { display:flex; flex-direction:column; gap:8px; min-height:0; } .introgrid > div:last-child { justify-content:space-evenly; } .introgrid > div:last-child > svg { flex:0 1 auto; min-height:120px; max-height:100%; height:auto; }
+@media (min-width:1000px) { .introgrid { grid-template-columns:minmax(240px,320px) minmax(0,1fr); grid-template-rows:minmax(0,1fr); } .introgrid .stats { grid-template-columns:1fr; align-content:space-evenly; } }
+.stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.stats div { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+.stats b { display:block; font:800 24px var(--mono); } .stats span { display:block; font-size:13px; font-weight:600; }
+.stats small { display:block; margin-top:6px; color:var(--muted); font-size:12px; line-height:1.5; }
+.bars { display:grid; gap:6px; } .bar { display:grid; grid-template-columns:8.5em 1fr 3em; gap:8px; align-items:center; font-size:13px; }
+.bar i { display:block; height:10px; border-radius:5px; background:var(--ok); }
+svg { width:100%; height:auto; display:block; }
+svg text { fill:var(--ink); font-family:var(--sans); }
+svg .muted { fill:var(--muted); }
+svg .box { fill:var(--panel); stroke:var(--line); stroke-width:2; }
+svg .vm { fill:var(--accent-soft); stroke:var(--accent); stroke-width:2; }
+svg .wall { fill:var(--err-soft); stroke:var(--err); stroke-width:2; transition:fill .2s; }
+svg .wall.hit { fill:var(--err); }
+svg .sock { fill:var(--panel); stroke:var(--line); stroke-width:2; transition:fill .25s, stroke .25s; }
+svg .sock.ok { fill:var(--ok-soft); stroke:var(--ok); } svg .sock.err { fill:var(--err-soft); stroke:var(--err); }
+svg .pk circle { stroke-width:0; } svg .pk.pass circle { fill:var(--ok); } svg .pk.drop circle { fill:var(--err); }
+svg .pk text { fill:#fff; font:700 12px var(--mono); }
+svg .mark { font:800 15px var(--sans); opacity:0; transition:opacity .25s; } svg .mark.show { opacity:1; }
+svg .mark.ok { fill:var(--ok); } svg .mark.err { fill:var(--err); }
+svg .link { stroke:var(--ok); stroke-width:3; fill:none; }
+svg .link.no { stroke:var(--err); stroke-dasharray:6 6; }
+svg .jump { cursor:pointer; } svg .jump:hover rect { stroke:var(--accent); }
+svg .badge-c { fill:var(--accent); } svg .badge-t { fill:#fff; font:700 12px var(--sans); }
+.pipe { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.pipe .card { flex:1 1 110px; padding:8px 10px; } .pipe .arrow { font-size:16px; }
+.checks { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:0 18px; font-size:12px; line-height:1.34; }
+@media (min-width:1000px) { .checks { font-size:13px; line-height:1.36; } }
+@media (max-width:560px) { .checks { grid-template-columns:1fr; } }
+.checks .grp { margin:0; padding-bottom:5px; }
+.checks .grp b { display:block; font:700 12px var(--mono); color:var(--muted); margin-bottom:3px; letter-spacing:.04em; }
+.checks .c { display:flex; gap:6px; padding:1px 0; } .checks .c code { flex:0 0 auto; font-size:12px; color:var(--ok); background:none; padding:0; }
+.cmpcode { display:grid; grid-template-columns:1fr 1fr; gap:10px; } @media (max-width:560px) { .cmpcode { grid-template-columns:1fr; } }
+.cmpcode pre { margin:0; background:var(--code); border-radius:10px; padding:10px; font:12px/1.55 var(--mono); white-space:pre-wrap; word-break:break-all; border:2px solid var(--line); }
+.cmpcode pre.bad { border-color:var(--err); } .cmpcode pre.good { border-color:var(--ok); }
+.cmpcode h3 { margin:0 0 6px; font-size:13px; }
+.tl { position:relative; padding-left:22px; } .tl::before { content:""; position:absolute; left:6px; top:4px; bottom:4px; width:2px; background:var(--line); }
+.tl .ev { position:relative; margin:0 0 10px; } .tl .ev::before { content:""; position:absolute; left:-21px; top:5px; width:12px; height:12px; border-radius:50%; background:var(--accent); }
+.tl .ev b { font:700 13px var(--mono); color:var(--accent); margin-right:6px; }
+.tl .ev span { font-size:14px; }
+.find .card .t { font-size:14px; font-family:var(--sans); }
+.find pre {  background:var(--code); border-radius:8px; padding:6px 8px; font:12px var(--mono); white-space:pre-wrap; word-break:break-all; }
+.sub2 { display:flex; align-items:center; gap:8px; margin:0 0 8px; font-size:16px; }
+.no2 { display:inline-flex; width:24px; height:24px; border-radius:50%; background:var(--accent); color:#fff; font:700 13px var(--sans); align-items:center; justify-content:center; }
+.why {  font-size:14px; line-height:1.55; } .why b:first-child { color:var(--accent); }
+.note {  font-size:13px; color:var(--muted); }
+.paths { display:flex; flex-direction:column; gap:8px; }
+.path { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.path .who { font:700 14px var(--mono); border:2px solid var(--line); border-radius:10px; padding:6px 12px; min-width:84px; text-align:center; }
+.path .line { flex:0 1 48px; height:3px; background:var(--err); border-radius:2px; min-width:20px; } .path .line.ok { background:var(--ok); }
+.path .res { font-weight:800; font-size:14px; border:2px solid var(--line); border-radius:10px; padding:4px 10px; }
+.path .res small { display:block; font-weight:500; font-size:11.5px; color:var(--muted); }
+.path .res.err { color:var(--err); border-color:var(--err); background:var(--err-soft); } .path .res.ok { color:var(--ok); border-color:var(--ok); background:var(--ok-soft); }
+.path .res.acc { color:var(--accent); border-color:var(--accent); background:var(--accent-soft); }
+.vs { display:grid; grid-template-columns:6.2em 1fr; gap:6px; margin-top:5px; font-size:13.5px; line-height:1.5; }
+.vs .x { color:var(--err); font-weight:700; } .vs .o { color:var(--ok); font-weight:700; }
+@media (prefers-reduced-motion: reduce) { .card, .chip, .fade, svg .wall, svg .sock, svg .mark { transition:none; } .shake { animation:none; } }
+</style>
+</head>
+<body>
+<div class="toast" id="toast" role="status"></div>
+<div class="deck">
+  <main class="scene" id="scene"></main>
+  <div class="foot"><button id="prev" aria-label="이전 장면">←</button><span id="label"></span><div class="dots" id="dots"></div><button id="replay">다시 재생</button><button id="next" aria-label="다음 장면">→</button></div>
+</div>
+<script>
+const DATA = {"stdout": "====== SYSTEM MONITOR RESULT ======\n\n[HEALTH CHECK]\nChecking process 'agent-app-linux'... [OK] (PID: 4678)\nChecking port 15034... [OK]\n\n[STATUS CHECK]\nChecking firewall (UFW)... [OK] (active)\n\n[RESOURCE MONITORING]\nCPU Usage : 1.5%\nMEM Usage : 13.9%\nDISK Used : 16%\n\n[WARNING] MEM threshold exceeded (13.9% > 10%)\n\n[INFO] Log appended: /var/log/agent-app/monitor.log\n", "accounts": {"agent-admin": {"uid": 1001, "groups": ["agent-admin", "agent-common", "agent-core"]}, "agent-dev": {"uid": 1002, "groups": ["agent-dev", "agent-common", "agent-core"]}, "agent-test": {"uid": 1003, "groups": ["agent-test", "agent-common"]}, "ubuntu": {"uid": 1000, "groups": ["ubuntu", "adm", "dialout", "cdrom", "floppy", "sudo", "audio", "dip", "video", "plugdev", "netdev", "lxd"]}}, "nodes": {"/": {"owner": "root", "group": "root", "octal": "755", "mode": {"u": "rwx", "g": "r-x", "o": "r-x"}, "acl": null}, "/opt": {"owner": "root", "group": "root", "octal": "755", "mode": {"u": "rwx", "g": "r-x", "o": "r-x"}, "acl": null}, "/opt/agent-app": {"owner": "root", "group": "agent-common", "octal": "750", "mode": {"u": "rwx", "g": "r-x", "o": "---"}, "acl": null}, "/opt/agent-app/upload_files": {"owner": "root", "group": "agent-common", "octal": "2770", "mode": {"u": "rwx", "g": "rwx", "o": "---"}, "acl": {"named": {"agent-common": "rwx"}, "user": "rwx", "group": "rwx", "mask": "rwx", "other": "---"}}, "/opt/agent-app/api_keys": {"owner": "root", "group": "agent-core", "octal": "2770", "mode": {"u": "rwx", "g": "rwx", "o": "---"}, "acl": {"named": {"agent-core": "rwx"}, "user": "rwx", "group": "rwx", "mask": "rwx", "other": "---"}}, "/opt/agent-app/api_keys/t_secret.key": {"owner": "root", "group": "agent-core", "octal": "640", "mode": {"u": "rw-", "g": "r--", "o": "---"}, "acl": {"named": {"agent-core": "rwx"}, "user": "rw-", "group": "rwx", "mask": "r--", "other": "---"}}, "/opt/agent-app/bin": {"owner": "agent-dev", "group": "agent-core", "octal": "2750", "mode": {"u": "rwx", "g": "r-x", "o": "---"}, "acl": null}, "/opt/agent-app/bin/monitor.sh": {"owner": "agent-dev", "group": "agent-core", "octal": "750", "mode": {"u": "rwx", "g": "r-x", "o": "---"}, "acl": null}, "/opt/agent-app/agent-app.env": {"owner": "root", "group": "agent-core", "octal": "640", "mode": {"u": "rw-", "g": "r--", "o": "---"}, "acl": null}, "/var": {"owner": "root", "group": "root", "octal": "755", "mode": {"u": "rwx", "g": "r-x", "o": "r-x"}, "acl": null}, "/var/log": {"owner": "root", "group": "syslog", "octal": "775", "mode": {"u": "rwx", "g": "rwx", "o": "r-x"}, "acl": null}, "/var/log/agent-app": {"owner": "root", "group": "agent-core", "octal": "2770", "mode": {"u": "rwx", "g": "rwx", "o": "---"}, "acl": {"named": {"agent-core": "rwx"}, "user": "rwx", "group": "rwx", "mask": "rwx", "other": "---"}}, "/var/log/agent-app/monitor.log": {"owner": "agent-admin", "group": "agent-core", "octal": "660", "mode": {"u": "rw-", "g": "rw-", "o": "---"}, "acl": {"named": {"agent-core": "rw-"}, "user": "rw-", "group": "rwx", "mask": "rw-", "other": "---"}}}, "targets": ["/opt/agent-app", "/opt/agent-app/upload_files", "/opt/agent-app/api_keys", "/opt/agent-app/api_keys/t_secret.key", "/var/log/agent-app", "/var/log/agent-app/monitor.log", "/opt/agent-app/bin/monitor.sh", "/opt/agent-app/agent-app.env"], "net": {"rules": [{"port": 20022, "from": "192.168.252.0/24"}, {"port": 15034, "from": "Anywhere"}], "listen": [{"port": 20022, "prog": "sshd", "recvq": 0, "backlog": 128}, {"port": 15034, "prog": "agent-app-linux", "recvq": 0, "backlog": 1}]}, "cron": {"daemon": "/usr/sbin/CRON -f -P", "ps": ["agent-a+   15622 /bin/sh -c /opt/agent-app/bin/monitor.sh >/dev/null 2>>/var/log/agent-app/cron-error.log", "root     /usr/sbin/CRON -f -P"], "env": {"HOME": "/home/agent-admin", "LANG": "C.UTF-8", "LOGNAME": "agent-admin", "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin", "PWD": "/home/agent-admin", "SHELL": "/bin/sh"}, "journal": ["Dec 10 20:17:01 agent CRON[22114]: (agent-admin) CMD (/opt/agent-app/bin/monitor.sh >/dev/null 2>>/var/log/agent-app/cron-error.log)", "Dec 10 20:17:01 agent CRON[22115]: (root) CMD (   cd / && run-parts --report /etc/cron.hourly)"], "journalAll": ["Dec 10 20:15:01 agent CRON[12900]: (agent-admin) CMD (/opt/agent-app/bin/monitor.sh >/dev/null 2>>/var/log/agent-app/cron-error.log)", "Dec 10 20:16:01 agent CRON[15626]: (agent-admin) CMD (/opt/agent-app/bin/monitor.sh >/dev/null 2>>/var/log/agent-app/cron-error.log)", "Dec 10 20:17:01 agent CRON[22114]: (agent-admin) CMD (/opt/agent-app/bin/monitor.sh >/dev/null 2>>/var/log/agent-app/cron-error.log)"], "crontab": "* * * * * /opt/agent-app/bin/monitor.sh >/dev/null 2>>/var/log/agent-app/cron-error.log", "log": ["[2026-12-10 20:17:02] [WARNING] MEM threshold exceeded (12.5% > 10%)", "[2026-12-10 20:17:02] PID:4678 CPU:3.3% MEM:12.5% DISK_USED:16%"], "logAll": ["[2026-12-10 20:15:02] [WARNING] MEM threshold exceeded (10.5% > 10%)", "[2026-12-10 20:15:02] PID:4678 CPU:0.5% MEM:10.5% DISK_USED:16%", "[2026-12-10 20:16:02] [WARNING] MEM threshold exceeded (13.9% > 10%)", "[2026-12-10 20:16:02] PID:4678 CPU:4.2% MEM:13.9% DISK_USED:16%", "[2026-12-10 20:16:03] [WARNING] MEM threshold exceeded (13.9% > 10%)", "[2026-12-10 20:16:03] PID:4678 CPU:1.5% MEM:13.9% DISK_USED:16%", "[2026-12-10 20:17:02] [WARNING] MEM threshold exceeded (12.5% > 10%)", "[2026-12-10 20:17:02] PID:4678 CPU:3.3% MEM:12.5% DISK_USED:16%"]}, "loginEnv": {"AGENT_HOME": "/opt/agent-app", "AGENT_KEY_PATH": "/opt/agent-app/api_keys", "AGENT_LOG_DIR": "/var/log/agent-app", "AGENT_PORT": "15034", "AGENT_UPLOAD_DIR": "/opt/agent-app/upload_files", "HOME": "/home/agent-admin", "LANG": "C.UTF-8", "LOGNAME": "agent-admin", "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin", "PWD": "/home/agent-admin", "SHELL": "/bin/bash"}, "ev": {"os": ["Ubuntu 22.04.5 LTS", "aarch64"], "sshT": ["port 20022", "permitrootlogin no"], "sshRoot": ["root@127.0.0.1: Permission denied (publickey)."], "ufw": ["Status: active", "Logging: on (low)", "Default: deny (incoming), allow (outgoing), disabled (routed)", "New profiles: skip", "To                         Action      From", "--                         ------      ----", "20022/tcp                  ALLOW IN    192.168.252.0/24", "15034/tcp                  ALLOW IN    Anywhere", "15034/tcp (v6)             ALLOW IN    Anywhere (v6)"], "groups": ["agent-common:x:1001:agent-admin,agent-dev,agent-test", "agent-core:x:1002:agent-admin,agent-dev"], "sudo": ["User agent-admin may run the following commands on agent:", "    (root) NOPASSWD: /usr/sbin/ufw status"], "boot": ["[1/5] Checking User Account               [OK]", "[2/5] Verifying Environment Variables     [OK]", "[3/5] Checking Required Files             [OK]", "[4/5] Checking Port Availability          [OK]", "[5/5] Verifying Log Permission            [OK]", "Agent READY"], "ps": ["agent-a+    7830   0 /opt/agent-app/app/agent-app-linux-arm64", "agent-a+    7831  10 /opt/agent-app/app/agent-app-linux-arm64"], "checks": [{"sec": "0 실습 환경", "id": "0-1", "text": "Ubuntu 22.04", "ok": true}, {"sec": "0 실습 환경", "id": "0-2", "text": "aarch64(arm64) — 제공 앱 arm64 빌드 사용", "ok": true}, {"sec": "0 실습 환경", "id": "0-3", "text": "제공 앱(arm64)이 환경 안에 있음", "ok": true}, {"sec": "0 실습 환경", "id": "0-4", "text": "sshd·cron 동작, ufw 설치", "ok": true}, {"sec": "1 SSH", "id": "1-1", "text": "sshd가 20022에서 LISTEN", "ok": true}, {"sec": "1 SSH", "id": "1-2", "text": "22에서는 LISTEN 안 함", "ok": true}, {"sec": "1 SSH", "id": "1-3", "text": "적용된 값 port 20022, permitrootlogin no", "ok": true}, {"sec": "1 SSH", "id": "1-4", "text": "설정 문법 검사 통과", "ok": true}, {"sec": "1 SSH", "id": "1-5", "text": "root SSH 로그인 거부(보조 — 차단의 근거는 1-3의 permitrootlogin no)", "ok": true}, {"sec": "2 방화벽", "id": "2-1", "text": "방화벽 활성", "ok": true}, {"sec": "2 방화벽", "id": "2-2", "text": "기본 인바운드 차단", "ok": true}, {"sec": "2 방화벽", "id": "2-3", "text": "인바운드 허용은 20022/tcp, 15034/tcp뿐(v6 쌍 포함)", "ok": true}, {"sec": "2 방화벽", "id": "2-4", "text": "재부팅 후에도 활성(ENABLED=yes + ufw 서비스 enabled)", "ok": true}, {"sec": "2 방화벽", "id": "2-5", "text": "20022 외부 접속 가능", "ok": true}, {"sec": "2 방화벽", "id": "2-6", "text": "22는 외부에서 닫힘", "ok": true}, {"sec": "3 계정·그룹", "id": "3-1", "text": "세 계정 존재, uid ≠ 0", "ok": true}, {"sec": "3 계정·그룹", "id": "3-2", "text": "agent-common = admin·dev·test", "ok": true}, {"sec": "3 계정·그룹", "id": "3-3", "text": "agent-core = admin·dev (test 아님)", "ok": true}, {"sec": "3 계정·그룹", "id": "3-4", "text": "agent-admin은 'ufw status' 한 명령만 sudo", "ok": true}, {"sec": "3 계정·그룹", "id": "3-5", "text": "agent-dev·agent-test는 sudo 없음", "ok": true}, {"sec": "4 폴더 권한", "id": "4-1", "text": "세 디렉토리 모두 '기타' 권한 없음 (---)", "ok": true}, {"sec": "4 폴더 권한", "id": "4-2", "text": "upload_files: agent-common(test·dev) 쓰기 가능", "ok": true}, {"sec": "4 폴더 권한", "id": "4-3", "text": "api_keys: core만 접근, agent-test는 진입·목록 거부", "ok": true}, {"sec": "4 폴더 권한", "id": "4-4", "text": "/var/log/agent-app: core만 읽기·쓰기", "ok": true}, {"sec": "4 폴더 권한", "id": "4-5", "text": "각 계정이 $AGENT_HOME 경로를 통과(x)", "ok": true}, {"sec": "4 폴더 권한", "id": "4-6", "text": "새 파일도 정책을 따름(setgid + 기본 ACL)", "ok": true}, {"sec": "5 앱 실행", "id": "5-1", "text": "새 로그인 셸에 AGENT_* 5개가 기대값으로 설정(KEY_PATH는 결정 5-5: 앱 요구에 맞춘 폴더 경로)", "ok": true}, {"sec": "5 앱 실행", "id": "5-2", "text": "agent-core가 아닌 계정(agent-test)에는 적용 안 됨(결정 5-1)", "ok": true}, {"sec": "5 앱 실행", "id": "5-3", "text": "키 파일 내용 정확히 1줄", "ok": true}, {"sec": "5 앱 실행", "id": "5-4", "text": "앱이 root가 아닌 계정(agent-admin)으로 실행", "ok": true}, {"sec": "5 앱 실행", "id": "5-5", "text": "Boot 5단계 [OK] + Agent READY", "ok": true}, {"sec": "5 앱 실행", "id": "5-6", "text": "0.0.0.0:15034 LISTEN", "ok": true}, {"sec": "6 로그", "id": "6-6", "text": "정상 줄이 명세 형식([시각] PID CPU MEM DISK_USED)으로 누적", "ok": true}, {"sec": "6 로그", "id": "6-7", "text": "현재 10MB 이하·파일 10개 이하(회전 동작 자체는 12-07 시험 기록)", "ok": true}, {"sec": "6 로그", "id": "6-8", "text": "agent-admin(cron)·agent-dev(수동)는 로그에 쓰기 가능, agent-test는 불가", "ok": true}, {"sec": "6 monitor.sh", "id": "6-1", "text": "agent-dev:agent-core 750", "ok": true}, {"sec": "6 monitor.sh", "id": "6-2", "text": "문법 검사 통과", "ok": true}, {"sec": "6 monitor.sh", "id": "6-3", "text": "agent-test는 읽기·실행 거부", "ok": true}, {"sec": "6 monitor.sh", "id": "6-4", "text": "agent-admin 실행 exit 0 (프로세스·포트 정상)", "ok": true}, {"sec": "6 monitor.sh", "id": "6-5", "text": "방화벽 점검이 agent-admin 권한으로 동작해 active로 판정", "ok": true}, {"sec": "7 cron", "id": "7-1", "text": "agent-admin crontab에 매분 monitor.sh 항목", "ok": true}, {"sec": "7 cron", "id": "7-2", "text": "root crontab·/etc/cron.d·/etc/crontab에는 없음", "ok": true}, {"sec": "7 cron", "id": "7-3", "text": "cron 데몬 동작 중", "ok": true}, {"sec": "7 cron", "id": "7-4", "text": "cron이 agent-admin으로 매분 실행되고, 실행마다 10초 안에 로그 1줄 증가(지난 2회)", "ok": true}, {"sec": "7 cron", "id": "7-5", "text": "cron 실행분이 정상 형식이고 방화벽 'status unknown' 오판 없음", "ok": true}, {"sec": "7 cron", "id": "7-6", "text": "cron 실패 확인 경로(cron-error.log) 존재 — 크기 0바이트(0 = 실패 없음)", "ok": true}], "checkedAt": "2026-12-14 22:47", "sections": [{"name": "0 실습 환경", "pass": 4, "fail": 0}, {"name": "1 SSH", "pass": 5, "fail": 0}, {"name": "2 방화벽", "pass": 6, "fail": 0}, {"name": "3 계정·그룹", "pass": 5, "fail": 0}, {"name": "4 폴더 권한", "pass": 6, "fail": 0}, {"name": "5 앱 실행", "pass": 6, "fail": 0}, {"name": "6 로그", "pass": 3, "fail": 0}, {"name": "6 monitor.sh", "pass": 5, "fail": 0}, {"name": "7 cron", "pass": 6, "fail": 0}], "pass": 46, "fail": 0}, "scenes": [{"title": "사전 조건 점검", "point": "VM에 접속되고 앱이 떠 있는지 먼저 확인", "cmds": ["[Mac] nc -z -G 3 192.168.252.2 20022", "pgrep -x agent-app-linux", "ss -tlnH 'sport = :15034'"]}, {"title": "실습 환경", "point": "Ubuntu 22.04, arm64 — 제공 앱도 arm64 빌드", "cmds": ["grep PRETTY_NAME /etc/os-release", "uname -m"]}, {"title": "SSH: 포트 20022, root 원격 접속 차단", "point": "파일 내용이 아니라 '실제로 적용된 값'(sshd -T)으로 확인", "cmds": ["sudo sshd -T | grep -Ei '^(port|permitrootlogin) '", "sudo ss -tlnp | grep sshd"]}, {"title": "방화벽: 20022, 15034만 허용", "point": "기본 인바운드 차단 + 두 포트만. 20022는 맥 내부 네트워크에서만(명세보다 엄격). SSH 20022를 확인한 뒤에 켰다(먼저 켜면 접속이 끊김)", "cmds": ["sudo ufw status verbose"]}, {"title": "밖에서 들어와 보기: 방화벽 → sshd → 인증", "point": "요청은 방화벽에서 먼저 걸러지고(22·8080은 응답 없음), 통과한 20022만 sshd에 닿는다. root는 인증에서 거부, 일반 계정+키는 로그인", "cmds": ["[Mac] nc -z -G 3 192.168.252.2 22 && echo '22: 열림' || echo '22: 닫힘(응답 없음)'", "[Mac] nc -z -G 3 192.168.252.2 8080 && echo '8080: 열림' || echo '8080: 닫힘(응답 없음)'", "[Mac] nc -z -G 3 192.168.252.2 20022 && echo '20022: 열림' || echo '20022: 닫힘'", "[Mac] ssh -i ~/.ssh/b4-1_agent -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -p 20022 root@192.168.252.2 true", "[Mac] ssh -i ~/.ssh/b4-1_agent -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -p 20022 ubuntu@192.168.252.2 whoami"]}, {"title": "계정·그룹: 역할 기반", "point": "agent-test는 agent-core가 아님. sudo는 agent-admin의 'ufw status' 한 명령뿐", "cmds": ["id agent-admin", "id agent-dev", "id agent-test", "sudo -l -U agent-admin | tail -1"]}, {"title": "디렉토리 권한: 공유 vs 보안", "point": "agent-test는 공유 폴더에 쓸 수 있지만, 보안 폴더(api_keys)는 목록부터 거부", "cmds": ["sudo ls -ld /opt/agent-app/upload_files /opt/agent-app/api_keys /var/log/agent-app", "sudo -u agent-test test -w /opt/agent-app/upload_files && echo 'upload_files 쓰기: 가능'", "sudo -u agent-test ls /opt/agent-app/api_keys"]}, {"title": "앱 실행: 환경 변수와 Boot 5단계", "point": "새 로그인 셸에 AGENT_* 적용, 앱은 root가 아닌 agent-admin으로 실행", "cmds": ["sudo -iu agent-admin env | grep ^AGENT_ | sort", "ps -o user:12=,pid=,cmd= -C agent-app-linux", "sudo grep -E '\\[[1-5]/5\\]|READY' /var/log/agent-app/boot.log"]}, {"title": "monitor.sh 실행", "point": "프로세스·포트(실패 시 exit 1) → 방화벽(경고만) → 자원(임계값 경고) → 로그 기록", "cmds": ["sudo -u agent-admin /opt/agent-app/bin/monitor.sh"]}, {"title": "cron: agent-admin이 매분 실행", "point": "root가 아닌 agent-admin의 crontab, cron 실행 기록과 로그가 분마다 짝을 이룸", "cmds": ["sudo crontab -l -u agent-admin | grep -v '^#'", "sudo journalctl -u cron -n 30 --no-pager | grep CMD | tail -n 3 | cut -c1-80", "sudo tail -n 4 /var/log/agent-app/monitor.log"]}, {"title": "1분 뒤 로그 증가 확인", "point": "다음 분의 cron 실행으로 monitor.log 줄 수가 늘어남", "cmds": ["wc -l < /var/log/agent-app/monitor.log", "(다음 분까지 대기)", "wc -l < /var/log/agent-app/monitor.log", "tail -n 2 /var/log/agent-app/monitor.log"]}, {"title": "검증: 수용 기준 자동 검사", "point": "섹션 0~7의 수용 기준을 실제 상태로 다시 확인 — 전부 PASS여야 한다", "cmds": ["./check.sh 2>&1 | grep -E '^(== [0-9]|\\[PASS\\]|\\[FAIL\\]|###)'"]}], "cfg": {"0": [{"lang": "bash", "code": "# [Mac] VM 생성\nmultipass launch 22.04 --name agent --cpus 2 --memory 4G --disk 15G"}], "1": [{"lang": "bash", "code": "sudo cp -p /etc/ssh/sshd_config /etc/ssh/sshd_config.orig   # 백업\n# 22와 20022를 함께 연 상태에서 20022 접속·sudo를 확인한 뒤 22를 제거(잠김 방지)\nsudo sshd -t && sudo systemctl restart ssh"}, {"lang": "diff", "code": "- #Port 22\n+ Port 20022\n- #PermitRootLogin prohibit-password\n+ PermitRootLogin no"}], "2": [{"lang": "bash", "code": "sudo ufw default deny incoming\nsudo ufw default allow outgoing\nsudo ufw allow from 192.168.252.0/24 to any port 20022 proto tcp\nsudo ufw allow 15034/tcp\nsudo ufw --force enable      # 20022 리슨을 확인한 뒤에 켬"}], "3": [{"lang": "bash", "code": "sudo groupadd agent-common && sudo groupadd agent-core\nsudo useradd -m -s /bin/bash agent-admin    # agent-dev, agent-test도 같은 방식\nsudo usermod -aG agent-common,agent-core agent-admin\nsudo usermod -aG agent-common,agent-core agent-dev\nsudo usermod -aG agent-common agent-test"}, {"lang": "plain", "code": "agent-admin ALL=(root) NOPASSWD: /usr/sbin/ufw status"}], "4": [{"lang": "bash", "code": "sudo chmod 2770 /opt/agent-app/upload_files                     # 2 = setgid\nsudo setfacl -m g:agent-common:rwx -m d:g:agent-common:rwx /opt/agent-app/upload_files\nsudo setfacl -m g:agent-core:rwx   -m d:g:agent-core:rwx   /opt/agent-app/api_keys /var/log/agent-app"}], "5": [{"lang": "plain", "code": "AGENT_HOME=/opt/agent-app\nAGENT_PORT=15034\nAGENT_UPLOAD_DIR=/opt/agent-app/upload_files\nAGENT_KEY_PATH=/opt/agent-app/api_keys\nAGENT_LOG_DIR=/var/log/agent-app"}, {"lang": "bash", "code": "ENV_FILE=/opt/agent-app/agent-app.env\n[ -r \"$ENV_FILE\" ] && { set -a; . \"$ENV_FILE\"; set +a; }\nunset ENV_FILE"}, {"lang": "bash", "code": "# 키 파일(정확히 한 줄)\nprintf '%s\\n' agent_api_key_test | sudo tee /opt/agent-app/api_keys/t_secret.key\n# 앱 실행: agent-admin, 터미널을 닫아도 계속 돌도록 tmux 세션에서.\n# 화면 출력의 처음 40줄(Boot 5단계)은 boot.log에 남긴다 — tmux 화면 기록은 2,000줄을 넘으면 밀려나기 때문\nsudo -iu agent-admin tmux new-session -d -s agent -x 120 -y 50\nsudo -iu agent-admin tmux pipe-pane -t agent \"head -n 40 > /var/log/agent-app/boot.log\"\nsudo -iu agent-admin tmux send-keys -t agent /opt/agent-app/app/agent-app-linux-arm64 Enter"}], "6": [{"lang": "bash", "code": "# [Mac] 저장소의 원본을 VM으로 복사한 뒤, 소유자·그룹·권한을 정해 설치\nscp -P 20022 bin/monitor.sh ubuntu@192.168.252.2:/tmp/\nsudo install -o agent-dev -g agent-core -m 0750 /tmp/monitor.sh /opt/agent-app/bin/monitor.sh\nsudo bash -n /opt/agent-app/bin/monitor.sh    # 문법 검사"}], "7": [{"lang": "plain", "code": "* * * * * /opt/agent-app/bin/monitor.sh >/dev/null 2>>/var/log/agent-app/cron-error.log"}]}};
+// 두 HTML 공통: 리눅스 권한 판정(소유자→그룹(ACL·mask)→기타, 상위 폴더 x 확인)
+// VM 실제 조회 32칸과 일치 검증됨(2026-12-10)
+// PERM-ALGO-START
+function permSteps(user, target, act) {
+  const acc = DATA.accounts[user], parts = target.split('/').filter(Boolean);
+  const paths = ['/'].concat(parts.map((_, i) => '/' + parts.slice(0, i + 1).join('/')));
+  return paths.map((p, idx) => {
+    const nd = DATA.nodes[p], last = idx === paths.length - 1, need = last ? act : 'x';
+    let cls, perms, why;
+    if (nd.owner === user) { cls = '소유자'; perms = nd.acl ? nd.acl.user : nd.mode.u; why = `소유자(${nd.owner})라서 소유자 칸`; }
+    else {
+      const ents = [];
+      if (acc.groups.includes(nd.group)) ents.push({g: nd.group, p: nd.acl ? nd.acl.group : nd.mode.g, own: true});
+      if (nd.acl) Object.entries(nd.acl.named).forEach(([g, p]) => { if (acc.groups.includes(g)) ents.push({g, p}); });
+      if (ents.length) {
+        cls = '그룹';
+        const mask = nd.acl ? nd.acl.mask : 'rwx';
+        const eff = ents.map(e => ({...e, eff: [...'rwx'].map((c, i) => e.p[i] === c && mask[i] === c ? c : '-').join('')}));
+        perms = [...'rwx'].map((c, i) => eff.some(e => e.eff[i] === c) ? c : '-').join('');
+        why = `그룹 ${[...new Set(eff.map(e => e.g))].join(', ')}에 속해서 그룹 칸` + (nd.acl ? ` (ACL 항목 ${eff.map(e => e.g + ':' + e.p).join(', ')} ∧ mask ${mask})` : '');
+      } else { cls = '기타'; perms = nd.acl ? nd.acl.other : nd.mode.o; why = `소유자도 아니고 그룹(${[...new Set([nd.group, ...(nd.acl ? Object.keys(nd.acl.named) : [])])].join(', ')})에도 없어서 기타 칸`; }
+    }
+    const ok = perms.includes(need);
+    return {p, nd, cls, perms, need, ok, why, last};
+  });
+}
+// PERM-ALGO-END
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let timers = [];
+const at = (ms, fn) => timers.push(setTimeout(fn, reduce ? 0 : ms));
+const CFG_OF = { 1: '0', 2: '1', 3: '2', 5: '3', 6: '4', 7: '5', 8: '6', 9: '7' };   // 장면 → README 섹션(설정한 것)
+const SECTION = ['0 · 실습 환경','0 · 실습 환경','1 · SSH','2 · 방화벽','1 · 2 · 밖에서 확인','3 · 계정 · 그룹','4 · 폴더 권한','5 · 앱 실행 환경','6 · monitor.sh','7 · 자동 실행 (cron)','7 · 자동 실행 (cron)','검증'];
+
+/* ---------- 실시간 값: demo.sh가 남긴 docs/.live/live.js ---------- */
+window.LIVE = {};
+function loadLive(cb) {
+  document.querySelectorAll('script[data-live]').forEach(s => s.remove());
+  const s = document.createElement('script'); s.dataset.live = '1'; s.src = '.live/live.js?t=' + Date.now();
+  s.onload = s.onerror = () => cb(); document.head.appendChild(s);
+}
+const dec = b => { try { return new TextDecoder().decode(Uint8Array.from(atob(b), c => c.charCodeAt(0))); } catch (e) { return ''; } };
+function live(k) { const L = (window.LIVE || {})[k]; return L ? { at: L.at, out: dec(L.b64), lines: dec(L.b64).split('\n') } : null; }
+const RECORDED = '기록값 · 12-10 수집';
+// 표시: 10분 이내면 "터미널 결과 반영 · 시각", 그보다 오래되면 "지난 시연 결과 · 날짜 시각"
+function liveBadge(L) {
+  const m = L.at.match(/(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)/); if (!m) return `<span class="livebadge">${esc(L.at)}</span>`;
+  const now = new Date(), t = new Date(now.getFullYear(), +m[1] - 1, +m[2], +m[3], +m[4], +m[5]);
+  return (now - t) / 60000 <= 10 ? `<span class="livebadge on">터미널 결과 반영 · ${m[3]}:${m[4]}:${m[5]}</span>`
+    : `<span class="livebadge">지난 시연 결과 · ${m[1]}-${m[2]} ${m[3]}:${m[4]}</span>`;
+}
+
+/* ---------- 접속 요청 그림(장면 3·4 공통): 맥 → (방화벽) → VM의 포트 ---------- */
+function packetSVG(reqs, stages) {
+  const h = 62 + reqs.length * 64 + (stages ? 22 : 0), oy = stages ? 22 : 0;
+  return `<svg viewBox="0 0 640 ${h}" role="img" aria-label="맥에서 VM으로 보낸 접속 요청의 결과">
+    ${stages ? `<text x="289" y="16" text-anchor="middle" font-size="12" font-weight="800" style="fill:var(--err)">① 방화벽</text><text x="478" y="16" text-anchor="middle" font-size="12" font-weight="800" style="fill:var(--accent)">② sshd → ③ 인증</text>` : ''}
+    <g transform="translate(0 ${oy})"><rect class="box" x="8" y="14" width="110" height="${h - 28 - oy}" rx="12"/><text x="26" y="${(h - oy) / 2}" font-size="18" font-weight="800">맥</text>
+    <rect class="vm" x="320" y="14" width="312" height="${h - 28 - oy}" rx="12"/><text x="340" y="40" font-size="13" font-weight="700">VM</text>
+    <rect class="wall" id="wall" x="276" y="14" width="26" height="${h - 28 - oy}" rx="6"/>
+    <text transform="translate(294,${h - 30 - oy}) rotate(-90)" font-size="12" font-weight="800" style="fill:var(--err)">UFW · 기본 차단</text>
+    ${reqs.map((r, i) => { const y = 76 + i * 64; return `
+      <rect class="sock" id="sock${i}" x="340" y="${y - 27}" width="276" height="54" rx="10"/>
+      <text x="356" y="${y - 8}" font-size="16" font-weight="700" style="font-family:var(--mono)">${r.label}</text>
+      <text x="356" y="${y + 7}" class="muted" font-size="11">${r.sub}</text>
+      <text class="mark ${r.ok ? 'ok' : 'err'}" id="mark${i}" x="${r.stop === 'wall' ? 140 : 356}" y="${r.stop === 'wall' ? y - 14 : y + 21}" font-size="13">${r.result}</text>
+      <g class="pk ${r.ok ? 'pass' : 'drop'}" id="pk${i}" opacity="0"><circle cx="0" cy="${y}" r="18"/><text x="0" y="${y + 4}" text-anchor="middle">${r.tag}</text></g>`; }).join('')}
+  </g></svg>`;
+}
+function playPackets(reqs) {
+  reqs.forEach((r, i) => at(400 + i * 1100, () => {
+    const pk = $('#pk' + i), end = r.stop === 'wall' ? 254 : 590, mark = $('#mark' + i), sock = $('#sock' + i);
+    const done = () => {
+      pk.setAttribute('transform', `translate(${end} 0)`);
+      if (r.stop === 'wall') { pk.setAttribute('opacity', '0'); $('#wall').classList.add('hit'); setTimeout(() => $('#wall').classList.remove('hit'), 220); }
+      else sock.classList.add(r.ok ? 'ok' : 'err');
+      mark.classList.add('show');
+    };
+    pk.setAttribute('opacity', '1');
+    if (reduce) return done();
+    const a = pk.animate([{ transform: 'translateX(130px)' }, { transform: `translateX(${end}px)` }], { duration: r.stop === 'wall' ? 600 : 850, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'forwards' });
+    a.onfinish = () => { a.cancel(); done(); };
+  }));
+}
+
+/* ---------- 장면 정의: html(그림) + play(자동 재생) ---------- */
+const V = {};
+V.intro = { html: () => `<div class="introgrid">
+  <div class="stats">
+    <div><b>${DATA.ev.pass}/${DATA.ev.pass + DATA.ev.fail}</b><span>수용 기준 검사 PASS</span>
+      <small>check.sh가 섹션 0~7의 기준을 실제 VM 상태로 확인 (마지막 ${DATA.ev.checkedAt}). 시연 [11]에서 다시 실행</small></div>
+    <div><b>${DATA.net.rules.length}</b><span>열어 둔 포트</span>
+      <small>${DATA.net.rules.map(r => `${r.port}/tcp ← ${r.from === 'Anywhere' ? '어디서나' : r.from === '192.168.252.0/24' ? '맥 내부망만' : esc(r.from)}`).join(' · ')}. 나머지는 기본 차단</small></div>
+    <div><b>${Object.keys(DATA.accounts).filter(u => u.startsWith('agent-')).length} · 2</b><span>계정 · 그룹</span>
+      <small>${['agent-common', 'agent-core'].map(g => `${g.replace('agent-', '')}: ${Object.keys(DATA.accounts).filter(u => DATA.accounts[u].groups.includes(g)).map(u => u.replace('agent-', '')).join(' · ')}`).join('<br>')}</small></div>
+    <div><b>매분</b><span>자동 점검</span>
+      <small>agent-admin crontab <code>${esc(DATA.cron.crontab.split(' /')[0])}</code> → monitor.sh. 실행마다 monitor.log에 한 줄</small></div>
+  </div>
+  <div><svg viewBox="0 0 640 300" role="img" aria-label="구성: 1 SSH, 2 방화벽, 3 계정, 4 폴더, 5 앱, 6 monitor.sh와 로그, 7 cron">
+    <rect class="box" x="6" y="30" width="96" height="240" rx="10"/><text x="22" y="156" font-size="16" font-weight="800">맥</text>
+    <path d="M102 74 H148 M102 230 H148" style="stroke:var(--ok);stroke-width:3"/>
+    <rect class="vm" x="160" y="10" width="474" height="280" rx="12"/>
+    <g class="jump" data-go="3"><rect class="wall" x="148" y="30" width="18" height="240" rx="4"/><circle class="badge-c" cx="157" cy="22" r="10"/><text class="badge-t" x="157" y="26" text-anchor="middle">2</text></g>
+    ${[[2,1,'SSH :20022','root 직접 접속 차단',48],[5,3,'계정 3 · 그룹 2','권한은 그룹에',104],[6,4,'폴더 권한','공유 vs 보안',160],[7,5,'앱 :15034','agent-admin 실행',216]].map(([go,n,t,s,y]) => `
+      <g class="jump" data-go="${go}"><rect class="box" x="186" y="${y}" width="190" height="48" rx="8"/><circle class="badge-c" cx="186" cy="${y}" r="10"/><text class="badge-t" x="186" y="${y + 4}" text-anchor="middle">${n}</text>
+      <text x="200" y="${y + 21}" font-size="13" font-weight="700">${t}</text><text x="200" y="${y + 38}" class="muted" font-size="11">${s}</text></g>`).join('')}
+    ${[[8,6,'monitor.sh','점검 · 수집',48],[10,6,'monitor.log','매분 한 줄 · 10MB면 회전',118],[9,7,'cron','agent-admin · 매분',196]].map(([go,n,t,s,y]) => `
+      <g class="jump" data-go="${go}"><rect class="box" x="400" y="${y}" width="210" height="52" rx="8"/><circle class="badge-c" cx="400" cy="${y}" r="10"/><text class="badge-t" x="400" y="${y + 4}" text-anchor="middle">${n}</text>
+      <text x="414" y="${y + 22}" font-size="13" font-weight="700">${t}</text><text x="414" y="${y + 40}" class="muted" font-size="11">${s}</text></g>`).join('')}
+    <path d="M505 100 V116 M505 170 V194" style="stroke:var(--muted);stroke-width:1.6"/>
+    <path d="M610 222 H624 V74 H612" style="stroke:var(--muted);stroke-width:1.6;fill:none"/>
+  </svg>
+  <p style="color:var(--muted);font-size:14px">번호는 README·check.sh의 섹션 번호와 같다. 터미널에서 <code>./demo.sh</code>를 실행하면 이 화면이 단계에 맞춰 함께 넘어간다.</p></div></div>`,
+  play: () => document.querySelectorAll('.jump').forEach(g => g.onclick = () => go(KEYS.indexOf(g.dataset.go))) };
+
+V[0] = { html: () => `<div class="col">${['VM 접속 (20022)', '앱 실행 · 15034 LISTEN'].map((t, i) => `<div class="card" id="c${i}"><div class="t">${t}</div><div class="r"></div></div>`).join('')}</div>`,
+  play: () => { const L = live('0'), ok = L ? [/vm=1/.test(L.out), /app=1/.test(L.out)] : null;
+    [0, 1].forEach(i => at(400 + i * 700, () => { const good = ok ? ok[i] : null;
+      $('#c' + i).classList.add(good === false ? 'err' : good ? 'ok' : 'dim'); $('#c' + i + ' .r').textContent = good === false ? '✖ 준비 안 됨' : good ? '✔ 준비됨' : '터미널에서 확인 중…'; })); } };
+
+V[1] = { html: () => `<div>${[DATA.ev.os[0], DATA.ev.os[1] + ' (arm64)', '제공 앱: arm64 빌드', 'multipass VM · 맥 안에서 실행'].map((t, i) => `<span class="chip ${i < 2 ? 'acc' : ''}" id="ch${i}">${esc(t)}</span>`).join('')}</div>`,
+  play: () => [0, 1, 2, 3].forEach(i => at(200 + i * 300, () => $('#ch' + i).classList.add('show'))) };
+
+V[2] = { html: () => `
+  <div class="sub2"><span class="no2">①</span><b>포트를 바꾼다</b></div>
+  <div class="path"><span class="res" id="d22">:22 기본<small> </small></span><span class="line" style="background:var(--muted)"></span><span class="res" id="d20022">:20022 새 포트<small> </small></span></div>
+  <p class="why fade" id="w1"><b>왜?</b> 22번은 인터넷 전체를 훑는 <b>자동 공격</b>이 가장 먼저 두드리는 곳이다. 바꾸면 그런 시도가 크게 줄어든다. 다만 포트를 찾아내는 <b>표적 공격</b>까지 막지는 못해서, 다음 벽이 필요하다.</p>
+
+  <div class="sub2"><span class="no2">②</span><b>root는 SSH로 직접 못 들어오게 한다</b></div>
+  <div class="paths">
+    <div class="path fade" id="pr"><span class="who">root</span><span class="line"></span><span class="res err">✖ 거부<small>PermitRootLogin no</small></span></div>
+    <div class="path fade" id="pu"><span class="who">ubuntu</span><span class="line ok"></span><span class="res ok">✔ 로그인<small>키 인증</small></span><span class="line ok"></span><span class="res acc">sudo<small>필요한 명령만 root 권한</small></span></div></div>
+  <p class="why fade" id="w2"><b>왜?</b> root는 <b>모든 리눅스에 있는 최고 권한 계정</b>이라 공격자가 이름을 이미 안다. 직접 로그인을 막으면 공격자는 일반 계정 이름부터 알아내야 하고, 들어와도 <b>sudo라는 한 단계</b>가 더 남는다. 누가 sudo로 무엇을 했는지도 기록된다.</p>
+  <p class="note fade" id="w3">Ubuntu 기본값은 <code>prohibit-password</code>(비밀번호만 막고 키로는 root 접속 허용) → <code>no</code>로 바꿔 <b>키로도</b> 막았다.</p>`,
+  play: () => {
+    at(300, () => { $('#d22').classList.add('err'); $('#d22 small').textContent = '✖ 닫음'; });
+    at(800, () => { $('#d20022').classList.add('ok'); $('#d20022 small').textContent = '✔ 열림'; });
+    at(1200, () => $('#w1').classList.add('show'));
+    at(2000, () => $('#pr').classList.add('show')); at(2600, () => $('#pu').classList.add('show'));
+    at(3200, () => $('#w2').classList.add('show')); at(3700, () => $('#w3').classList.add('show')); } };
+
+V[3] = { html: () => { const r20 = DATA.net.rules.find(r => r.port === 20022), r15 = DATA.net.rules.find(r => r.port === 15034);
+    return `<div class="col">
+      <div class="card fade" id="r0"><div class="t" style="font-family:var(--sans)">기본 정책</div><div class="s" style="color:var(--ink);font-size:14px">들어오는 요청은 <b>모두 차단</b> (deny incoming) · 나가는 요청은 허용</div></div>
+      <div class="card fade" id="r1"><div class="t">허용 1 · 20022/tcp</div><div class="s" style="color:var(--ink);font-size:14px">출발지 <b>${esc(r20.from)}</b>만 — 맥 내부망에서만 SSH (명세보다 엄격)</div></div>
+      <div class="card fade" id="r2"><div class="t">허용 2 · 15034/tcp</div><div class="s" style="color:var(--ink);font-size:14px">출발지 ${esc(r15.from === 'Anywhere' ? '제한 없음' : r15.from)} — 앱 포트</div></div></div>
+    <div class="row"><div class="card fade" id="o0"><div class="t" style="font-size:13px;font-family:var(--sans)">설정 순서</div><div class="r" style="color:var(--ink)">① SSH 20022 확인 → ② 방화벽 켜기</div></div>
+      <div class="card fade" id="o1"><div class="t" style="font-size:13px;font-family:var(--sans)">거꾸로 하면</div><div class="r" style="color:var(--err)">20022가 아직 안 열려 원격 접속이 끊긴다</div></div></div>`; },
+  play: () => { [0, 1, 2].forEach(i => at(250 + i * 450, () => { $('#r' + i).classList.add('show', i ? 'ok' : 'err'); })); at(1700, () => $('#o0').classList.add('show')); at(2100, () => $('#o1').classList.add('show', 'err')); } };
+
+const allowed = p => DATA.net.rules.some(r => r.port === p);
+const REQ4 = [
+  ...[22, 8080].map(p => ({ label: ':' + p, sub: allowed(p) ? '① 방화벽 통과' : '① 방화벽: 허용 규칙 없음', tag: String(p), ok: allowed(p), stop: allowed(p) ? 'sock' : 'wall', result: allowed(p) ? '✔' : '✖ 응답 없음' })),
+  { label: 'root@ :20022', sub: '① 통과 → ② sshd → ③ 인증에서 거부', tag: 'root', ok: false, stop: 'sock', result: '✖ Permission denied' },
+  { label: 'ubuntu@ :20022', sub: '① 통과 → ② sshd → ③ 키 인증', tag: 'ubt', ok: true, stop: 'sock', result: '✔ 로그인 (whoami: ubuntu)' }];
+function req4() { const L = live('4'); if (!L) return REQ4;
+  const port = p => new RegExp('^' + p + ': 열림').test(L.lines.find(l => l.startsWith(p + ':')) || '');
+  const rootDenied = /root@.*Permission denied/.test(L.out), ubuntuOk = L.lines.some(l => l.trim() === 'ubuntu');
+  return [...[22, 8080].map(p => ({ label: ':' + p, sub: port(p) ? '열림' : '① 방화벽: 허용 규칙 없음', tag: String(p), ok: port(p), stop: port(p) ? 'sock' : 'wall', result: port(p) ? '✔ 열림' : '✖ 응답 없음' })),
+    { ...REQ4[2], ok: !rootDenied, result: rootDenied ? '✖ Permission denied' : '✔ 로그인됨(확인 필요)' },
+    { ...REQ4[3], ok: ubuntuOk, result: ubuntuOk ? '✔ 로그인 (whoami: ubuntu)' : '✖ 로그인 실패' }]; }
+V[4] = { html: () => packetSVG(V[4].R = req4(), true) + `<p class="fade" id="p4" style="font-size:14px">설정은 <b>SSH → 방화벽</b> 순서였지만, 요청은 <b>방화벽 → sshd → 인증</b> 순서로 판정된다.</p>`,
+  play: () => { playPackets(V[4].R); at(400 + V[4].R.length * 1100, () => $('#p4').classList.add('show')); } };
+
+V[5] = { html: () => { const U = ['agent-admin', 'agent-dev', 'agent-test'], G = ['agent-common', 'agent-core'];
+    const uy = [50, 130, 210], gy = [80, 190];
+    const links = U.flatMap((u, i) => G.map((g, j) => ({ i, j, on: DATA.accounts[u].groups.includes(g) })));
+    return `<svg viewBox="0 0 640 260" role="img" aria-label="계정과 그룹 소속: agent-test는 agent-core가 아니다">
+      ${links.map((l, k) => `<path class="link ${l.on ? '' : 'no'}" id="ln${k}" d="M200 ${uy[l.i]} C300 ${uy[l.i]} 320 ${gy[l.j]} 420 ${gy[l.j]}" pathLength="1" style="stroke-dasharray:${l.on ? '1' : '.02 .02'};stroke-dashoffset:${l.on ? 1 : 0};opacity:${l.on ? 1 : 0}"/>`).join('')}
+      ${U.map((u, i) => `<rect class="box" x="20" y="${uy[i] - 24}" width="180" height="48" rx="10"/><text x="36" y="${uy[i] + 5}" font-size="15" font-weight="700" style="font-family:var(--mono)">${u}</text>`).join('')}
+
+      <text class="mark warn" id="sudo" x="36" y="${uy[0] - 30}" style="fill:var(--warn)">sudo: ufw status 한 명령만</text>
+      ${G.map((g, j) => `<rect class="vm" x="420" y="${gy[j] - 34}" width="200" height="68" rx="12"/><text x="436" y="${gy[j] - 4}" font-size="15" font-weight="700" style="font-family:var(--mono)">${g}</text><text x="436" y="${gy[j] + 18}" class="muted" font-size="12">${j ? '핵심: admin · dev' : '공통: 3명 모두'}</text>`).join('')}
+      <text class="mark err" id="notcore" x="214" y="250">✖ agent-test는 core가 아님</text></svg>`; },
+  play: () => { const L = document.querySelectorAll('#scene .link');
+    L.forEach((p, k) => at(300 + k * 260, () => { if (p.classList.contains('no')) { p.style.opacity = 1; return; }
+      if (reduce) { p.style.strokeDashoffset = 0; return; } p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 450, fill: 'forwards' }); }));
+    at(300 + L.length * 260, () => $('#notcore').classList.add('show')); at(500 + L.length * 260, () => $('#sudo').classList.add('show')); } };
+
+function track(id, user, path, act) {
+  const st = permSteps(user, path, act), deny = st.findIndex(s => !s.ok), short = p => p === '/' ? '/' : p.split('/').pop();
+  return { st, deny, html: `<div style="margin-bottom:12px"><div style="font:600 13px var(--mono);margin-bottom:6px">${user} → ${short(path)} <span style="color:var(--muted)">(${{ r: '읽기', w: '쓰기', x: '실행' }[act]})</span></div>
+    <div class="row" style="gap:6px">${st.map((s, k) => `<div class="card" id="${id}${k}" style="flex:1 1 88px;padding:7px 8px"><div class="t" style="font-size:13px">${short(s.p)}</div><div class="s">${s.cls} ${s.perms}</div><div class="r"></div></div>`).join('')}</div></div>` };
+}
+V[6] = { html: () => { V[6].a = track('ta', 'agent-test', '/opt/agent-app/upload_files', 'w'); V[6].b = track('tb', 'agent-test', '/opt/agent-app/api_keys', 'r'); return V[6].a.html + V[6].b.html +
+    `<p class="fade" id="p6" style="font-size:15px">상위 폴더에서 막히면 그 아래는 볼 수 없다. 새 파일도 <b>setgid + 기본 ACL</b>로 같은 정책을 따른다.</p>`; },
+  play: () => { [['ta', V[6].a], ['tb', V[6].b]].forEach(([id, T], t) => T.st.forEach((s, k) => at(300 + t * 1700 + k * 320, () => {
+      const c = $('#' + id + k); if (T.deny >= 0 && k > T.deny) { c.classList.add('dim'); c.querySelector('.r').textContent = '판정 안 함'; return; }
+      c.classList.add(s.ok ? 'ok' : 'err'); c.querySelector('.r').textContent = s.ok ? '✔' : '✖ 막힘'; if (!s.ok && !reduce) c.classList.add('shake'); })));
+    at(3800, () => $('#p6').classList.add('show')); } };
+
+V[7] = { html: () => `<div class="row">${[['agent-app.env', 'AGENT_* 5개 · 640'], ['로그인 셸', '/etc/profile.d가 읽음'], ['앱', 'agent-admin으로 실행']].map(([t, s], i) => `${i ? '<span class="arrow">→</span>' : ''}<div class="card" id="e${i}"><div class="t" style="font-size:14px">${t}</div><div class="s">${s}</div></div>`).join('')}</div>
+    <div class="col">${(V[7].boot = (live('7') ? live('7').lines.filter(l => /\[[1-5]\/5\]|READY/.test(l)) : DATA.ev.boot)).map((l, i) => `<div class="fade" id="b${i}" style="font:13px var(--mono)">${esc(l.replace(/\s+\[OK\]/, ''))} ${/\[OK\]/.test(l) ? '<span class="badge ok">OK</span>' : ''}</div>`).join('')}</div>`,
+  play: () => { [0, 1, 2].forEach(i => at(300 + i * 450, () => $('#e' + i).classList.add('ok'))); V[7].boot.forEach((_, i) => at(1700 + i * 320, () => $('#b' + i).classList.add('show'))); } };
+
+V[8] = { html: () => `<div class="row">${[['프로세스', 'agent-app-linux 있나', 'err'], ['포트', '15034 LISTEN인가', 'err'], ['방화벽', 'ufw status', 'warn'], ['자원', 'CPU · MEM · DISK', 'warn'], ['로그', '한 줄 기록', 'ok']].map(([t, s, k], i) => `<div class="card" id="m${i}" data-k="${k}"><div class="t" style="font-size:14px">${t}</div><div class="s">${s}</div><div class="r"></div></div>`).join('')}</div>
+    <div class="row"><div class="card err fade" id="mstop"><div class="t" style="font-size:13px">프로세스 · 포트 실패</div><div class="r">→ exit 1 (멈춤)</div></div>
+    <div class="card warn fade" id="mwarn"><div class="t" style="font-size:13px">방화벽 · 자원 문제</div><div class="r">→ [WARNING], 계속</div></div>
+    <div class="card ok fade" id="mok"><div class="t" style="font-size:13px">끝까지 오면</div><div class="r">→ exit 0</div></div></div>`,
+  play: () => { const L = live('8'), out = L ? L.out : DATA.stdout;
+    const v = n => (out.match(new RegExp(n + ' (?:Usage|Used) : ([0-9.]+%)')) || [])[1] || '?', warns = (out.match(/\[WARNING\][^\n]*/g) || []);
+    const ex = (out.match(/\(exit (\d+)\)/) || [])[1], procOk = /process[^\n]*\[OK\]/.test(out), portOk = /port[^\n]*\[OK\]/.test(out), fwOk = /firewall[^\n]*\[OK\]/.test(out);
+    const res = [[procOk, procOk ? '✔ 실행 중' : '✖'], [portOk, portOk ? '✔ LISTEN' : '✖'], [fwOk ? true : 'warn', fwOk ? '✔ active' : '⚠ 경고'],
+      [warns.some(w => /threshold/.test(w)) ? 'warn' : true, `CPU ${v('CPU')} · MEM ${v('MEM')} · DISK ${v('DISK')}`], [true, '✔ 한 줄 추가']];
+    [0, 1, 2, 3, 4].forEach(i => at(300 + i * 420, () => { const [st, txt] = res[i]; $('#m' + i).classList.add(st === 'warn' ? 'warn' : st ? 'ok' : 'err'); $('#m' + i + ' .r').textContent = txt; }));
+    if (warns.length) at(2400, () => { $('#mwarn .r').textContent = warns.map(w => w.replace(/\s*\(.*\)/, '')).join(' · '); });
+    if (ex !== undefined) at(2400, () => { $('#mok .r').textContent = '→ exit ' + ex + (ex === '0' ? ' (정상)' : ''); });
+    ['mstop', 'mwarn', 'mok'].forEach((id, i) => at(2500 + i * 350, () => $('#' + id).classList.add('show'))); } };
+
+V[9] = { html: () => { const keys = Object.keys(DATA.loginEnv).filter(k => k.startsWith('AGENT_')).sort();
+    const L = live('9'), times = L ? L.lines.map(l => (l.match(/(\d\d:\d\d:\d\d) \S+ CRON\[\d+\]: \(agent-admin\) CMD/) || [])[1]).filter(Boolean) : ['20:15:01', '20:16:01', '20:17:01'];
+    V[9].t = times[times.length - 1] || '20:17:01';
+    return `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><div class="clock" id="clk">${V[9].t.slice(0, 6)}${String(Math.max(0, +V[9].t.slice(6) - 2)).padStart(2, '0')}</div><span class="badge" id="cb" style="visibility:hidden;background:var(--accent);color:var(--bg)">cron → monitor.sh (agent-admin)</span></div>
+    <p style="font-size:13px;color:var(--muted)">${L ? '방금 journal에 찍힌 cron 실행' : 'cron 실행 기록'}: ${times.join(' · ')}</p>${L ? '' : '<p class="example">예시: 실제 작업은 터미널을 확인해주세요</p>'}
+    <table class="cmp"><tr><th>환경 변수</th><th>cron이 준 값 <span style="font-weight:400">(12-10에 붙잡은 실행)</span></th><th>로그인했을 때</th></tr>
+    ${keys.map((k, i) => `<tr class="fade" id="ev${i}"><td>${k}</td><td class="no">없음</td><td>${esc(DATA.loginEnv[k])}</td></tr>`).join('')}</table>
+    <p class="fade" id="p9" style="font-size:15px">cron은 로그인 설정을 읽지 않는다 → monitor.sh가 env 파일을 <b>직접</b> 읽는다.</p>`; },
+  play: () => { const t = V[9].t, s = +t.slice(6); at(500, () => $('#clk').textContent = t.slice(0, 6) + String(Math.max(0, s - 1)).padStart(2, '0')); at(1000, () => { $('#clk').textContent = t; $('#clk').classList.add('wake'); $('#cb').style.visibility = 'visible'; });
+    document.querySelectorAll('#scene tr.fade').forEach((r, i) => at(1500 + i * 200, () => r.classList.add('show'))); at(2700, () => $('#p9').classList.add('show')); } };
+
+V[10] = { html: () => { const LV = live('10'), b = LV && (LV.out.match(/before=(\d+)/) || [])[1], a = LV && (LV.out.match(/after=(\d+)/) || [])[1];
+    const L = LV ? LV.lines.filter(l => /^\[/.test(l)) : DATA.cron.logAll.filter(l => /PID:/.test(l));
+    V[10].n = LV ? [b, a] : null;
+    return `<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="count" id="cnt">${LV ? b + '줄' : '…'}</span><span style="color:var(--muted)">monitor.log</span></div>${LV ? '' : '<p class="example" >예시: 실제 작업은 터미널을 확인해주세요</p>'}
+    <div class="log">${L.slice(0, -1).map(l => `<div>${esc(l)}</div>`).join('')}<div class="new fade" id="nl">${esc(L[L.length - 1] || '')}</div></div>
+    <p class="fade" id="p10" style="font-size:15px">매분 한 줄씩. 경고·오류도 같은 파일에 남고, 10MB를 넘으면 회전한다(최대 10개).</p>`; },
+  play: () => { at(900, () => { if (V[10].n) $('#cnt').textContent = `${V[10].n[0]} → ${V[10].n[1]}줄`; $('#nl').classList.add('show'); }); at(1500, () => $('#p10').classList.add('show')); } };
+
+function check11() { const L = live('11'); if (!L) return { secs: DATA.ev.sections, pass: DATA.ev.pass, total: DATA.ev.pass + DATA.ev.fail, liveRun: false };
+  const secs = []; let cur = null;
+  L.lines.forEach(l => { const h = l.match(/^== (\d)[.\-]/); if (h && !l.startsWith('== 2-mac')) { cur = { name: (DATA.ev.sections.find(s => s.name.startsWith(h[1] + ' ')) || { name: h[1] }).name, pass: 0, fail: 0 }; secs.push(cur); }
+    if (cur && /^\[PASS\]/.test(l)) cur.pass++; if (cur && /^\[FAIL\]/.test(l)) cur.fail++; });
+  const pass = secs.reduce((a, s) => a + s.pass, 0), fail = secs.reduce((a, s) => a + s.fail, 0);
+  return { secs, pass, total: pass + fail, liveRun: true }; }
+V[11] = { html: () => `<div class="pipe">${[['맥', './check.sh'], ['SSH :20022', 'ubuntu@VM'], ['섹션별 검사', 'check/0-env … 7-cron'], ['PASS / FAIL', '줄마다 판정'], ['evidence/', '출력 원문 저장']].map(([t, s], i) => `${i ? '<span class="arrow">→</span>' : ''}<div class="card" id="pp${i}"><div class="t" style="font-size:13px">${t}</div><div class="s">${s}</div></div>`).join('')}</div>
+    <div class="bars">${(V[11].c = check11()).secs.map((s, i) => `<div class="bar fade" id="sb${i}"><span>${s.name}</span><i style="width:${s.pass / 6 * 100}%"></i><span>${s.pass}/${s.pass + s.fail}</span></div>`).join('')}</div>
+    <p class="fade" id="p11" style="font-size:15px">${V[11].c.liveRun ? '방금 터미널에서 돌린 결과' : '마지막으로 기록한 결과'}: <b>${V[11].c.pass}/${V[11].c.total} PASS</b></p>`,
+  play: () => { [0, 1, 2, 3, 4].forEach(i => at(200 + i * 300, () => $('#pp' + i).classList.add('ok'))); V[11].c.secs.forEach((_, i) => at(1700 + i * 150, () => $('#sb' + i).classList.add('show'))); at(1700 + V[11].c.secs.length * 150, () => $('#p11').classList.add('show')); } };
+
+V.v1 = { title: '무엇을 "확인했다"고 볼 것인가', html: () => `<p style="margin:0 0 10px;font-size:14.5px">세 원칙은 각각 <b>확인했다고 착각하기 쉬운 함정</b> 하나씩을 막는다. 적힌 것·설정된 것·정리된 것이 아니라 <b>지금 실제로 그렇게 동작하는 것</b>을 본다.</p>
+  <div class="col">${[
+    ['① 기록보다 실제 상태', '작업 기록에 "했다"고 적혀 있으니 됐다 — 기록이 틀려도 모른다', '매번 VM을 직접 조회(check.sh). 실제로 기록에는 cron이 미착수였지만, 조회해 보니 12-07 14:53에 이미 등록돼 있었다'],
+    ['② 설정보다 실제 동작', '규칙 목록에 두 포트만 있다 · 설정 파일에 PermitRootLogin no라고 써 있다 — 적용이 안 됐거나 다른 설정이 덮어써도 모른다', '8080에 프로그램을 띄워 밖에서 접속 → 시간 초과(진짜로 막힘). sshd가 적용한 값(sshd -T)을 보고, root로 직접 로그인 시도 → 거부'],
+    ['③ 손대지 않은 출력', '결과를 보기 좋게 다시 적는다 — 보는 사람이 믿을 근거가 사라진다', '명령과 출력 원문을 그대로 저장(evidence/*.txt). 스크린샷도 같은 실행에서 찍어 원문과 같은 순간이다']
+  ].map(([t, bad, good], i) => `<div class="card fade" id="pr${i}"><div class="t" style="font-family:var(--sans);font-size:15px">${t}</div>
+    <div class="vs"><span class="x">✖ 흔한 방식</span><span>${bad}</span></div>
+    <div class="vs"><span class="o">✔ 이 과제</span><span>${good}</span></div></div>`).join('')}</div>`,
+  play: () => [0, 1, 2].forEach(i => at(200 + i * 500, () => $('#pr' + i).classList.add('show'))) };
+
+V.v2 = { title: '무엇을 확인하나: 수용 기준 46개', html: () => { const g = {}; DATA.ev.checks.forEach(c => (g[c.sec] = g[c.sec] || []).push(c));
+    const grp = ([sec, cs]) => `<div class="grp"><b>${sec}</b>${cs.map(c => `<div class="c"><code>${c.ok ? '✔' : '✖'} ${esc(c.id)}</code><span title="${esc(c.text)}">${esc(c.text.replace(/\s*\([^()]*\)\s*$/, ''))}</span></div>`).join('')}</div>`;
+    const E = Object.entries(g), left = E.filter(([s]) => +s[0] <= 4), right = E.filter(([s]) => +s[0] >= 5);   // 왼쪽: 설정(0~4장), 오른쪽: 실행(5~7장)
+    return `<div class="checks"><div>${left.map(grp).join('')}</div><div>${right.map(grp).join('')}</div></div>`; },
+  play: () => {} };
+
+V.v3 = { title: '검사를 검사하다', html: () => `<p style="margin:0 0 10px;font-size:15px">검사 스크립트도 틀릴 수 있다. 만든 사람과 분리된 검토자에게 검사 코드와 출력만 주고 판정을 받았다 → <b>항상 PASS가 나오던 검사 2개</b>를 찾았다.</p>
+    <div class="cmpcode"><div><h3 style="color:var(--err)">고치기 전 (3-1 계정 확인)</h3><pre class="bad">for u in agent-admin agent-dev agent-test; do
+  [ "$(id -u $u)" -gt 0 ] || false
+done
+result $?   # 마지막 계정만 판정됨</pre></div>
+    <div><h3 style="color:var(--ok)">고친 뒤</h3><pre class="good">ok=0
+for u in agent-admin agent-dev agent-test; do
+  [ "$(id -u $u)" -gt 0 ] || ok=1
+done
+result $ok  # 하나라도 없으면 FAIL</pre></div></div>
+    <div class="row"><div class="card fade" id="neg0"><div class="t" style="font-size:13px">일부러 없는 계정을 넣으면 — 고치기 전</div><div class="r" style="color:var(--err)">rc=0 → PASS로 둔갑</div></div>
+    <div class="card fade" id="neg1"><div class="t" style="font-size:13px">고친 뒤</div><div class="r" style="color:var(--ok)">ok=1 → FAIL로 잡힘</div></div></div>
+    <p class="fade" id="p3v" style="font-size:14px;color:var(--muted)">같은 검토에서 함께 고친 것: 5-1 환경 변수(같은 루프 버그·값 비교), 7-4 cron 판정 조건 강화, 6-5 방화벽 "active" 직접 확인, 7-1 오류 기록 경로까지 확인, 6-8 로그 쓰기 권한 추가, 2-4 서비스 enabled 추가</p>`,
+  play: () => { at(500, () => { $('#neg0').classList.add('show', 'err'); }); at(1100, () => { $('#neg1').classList.add('show', 'ok'); }); at(1600, () => $('#p3v').classList.add('show')); } };
+
+V.v4 = { title: '자동 검사에 넣지 않은 시험', html: () => `<p style="margin:0 0 12px;font-size:15px">상태를 일부러 바꿔야 하는 시험은 자동 검사에 넣지 않고 직접 해서 기록했다.</p><div class="tl">${[
+    ['11-27', 'SSH: 22를 닫은 뒤 맥에서 22 접속 → Connection refused, root 로그인 → Permission denied'],
+    ['11-30', '방화벽: 8080·15034에 임시 리스너 → 켜기 전 셋 다 접속, 켠 뒤 8080만 시간 초과. 재부팅 후에도 active'],
+    ['12-04', '권한: 계정별 읽기·쓰기·거부 시험 17건 전부 PASS (agent-admin이 만든 로그에 agent-dev가 이어 쓰기 포함)'],
+    ['12-06', '앱: tmux에서 Ctrl+C → 정상 종료, 15034 해제'],
+    ['12-07', 'monitor.sh: 앱 없음 → exit 1, 같은 이름의 가짜 프로세스(포트 없음) → exit 1, CPU 부하 → 경고, 경계값(같으면 경고 없음), 10MB 회전 → 파일 10개 유지']
+  ].map(([d, s], i) => `<div class="ev fade" id="tl${i}"><b>${d}</b><span>${s}</span></div>`).join('')}</div>`,
+  play: () => [0, 1, 2, 3, 4].forEach(i => at(200 + i * 350, () => $('#tl' + i).classList.add('show'))) };
+
+V.v5 = { title: '검증하다 찾은 것', html: () => `<div class="row find">${[
+    ['15034가 막힌 것처럼 보였다', '원인은 방화벽이 아니라 앱의 연결 대기열(1칸). 앱이 연결을 받아 가지 않아 시험 연결이 쌓였다.', 'LISTEN 2  1  0.0.0.0:15034'],
+    ['cron이 몰아서 실행됐다', 'VM이 잠시 멈췄다 깨어나자 15:13·15:14분 실행이 15:15에 몰렸다 → cron 판정을 로그 줄 수가 아니라 실행 기록 기준으로 바꿨다.', 'CRON … 15:15:04 / :05 / :06'],
+    ['검사 계정이 거부됐다', 'ubuntu 계정이 /opt/agent-app에 못 들어가 검사가 FAIL — 정책이 맞게 동작한다는 뜻. 조회 명령에만 sudo를 붙였다.', 'ls: cannot access … Permission denied'],
+    ['기록과 실제가 달랐다', 'cron은 12-07에 이미 등록돼 있었는데 기록에 없었다 → 상태는 항상 검사로 확인한다.', 'crontabs/agent-admin  12-07 14:53']
+  ].map(([t, s, c], i) => `<div class="card fade" id="f${i}"><div class="t">${t}</div><div class="s" style="font-size:13px;color:var(--ink)">${s}</div><pre>${esc(c)}</pre></div>`).join('')}</div>`,
+  play: () => [0, 1, 2, 3].forEach(i => at(200 + i * 350, () => $('#f' + i).classList.add('show'))) };
+
+V.v6 = { title: '명세와 다르게 한 부분', html: () => `<table class="cmp"><tr><th>항목</th><th>명세</th><th>적용</th><th>근거</th></tr>
+    <tr><td>AGENT_HOME</td><td>/home/agent-admin/agent-app</td><td>/opt/agent-app</td><td>홈 폴더가 750이라 다른 계정이 지나갈 수 없어 정책이 동작하지 않음(실측)</td></tr>
+    <tr><td>AGENT_KEY_PATH</td><td>…/api_keys/t_secret.key</td><td>…/api_keys (폴더)</td><td>앱 Boot <code>[2/5] Key Path Mismatch</code></td></tr>
+    <tr><td>키 파일 이름</td><td>t_secret.key</td><td>유지 + secret.key 링크</td><td>앱 Boot <code>[3/5] Missing File: secret.key</code></td></tr>
+    <tr><td>SSH 출발지</td><td>제한 없음</td><td>맥 내부망만</td><td>관리 통로는 VM+맥 안쪽에서만 — 명세보다 엄격</td></tr></table>
+    <p style="font-size:14px;color:var(--muted)">검사는 <code>./check.sh</code>, 증거 원문과 스크린샷은 <code>docs/evidence/</code>, 설명은 저장소의 README.</p>`, play: () => {} };
+
+/* ---------- 장면 목록과 이동 ---------- */
+const KEYS = ['intro', ...DATA.scenes.map((_, i) => String(i)), 'v1', 'v2', 'v3', 'v4', 'v5', 'v6'];
+let cur = 0;
+function render() {
+  timers.forEach(clearTimeout); timers = [];
+  const k = KEYS[cur], sc = /^\d+$/.test(k) ? DATA.scenes[+k] : null;
+  const head = k === 'intro' ? `<div class="top"><span class="kicker">B4-1 · Linux와 OS</span></div><h1>컴퓨터가 알아서 자기 상태를 점검하게 만들기</h1>`
+    : /^v\d$/.test(k) ? `<div class="top"><span class="stepno">검증 ${k.slice(1)}/6</span><span class="kicker">검증</span></div><h1>${V[k].title}</h1>`
+    : `<div class="top"><span class="stepno">[${k}]</span><span class="kicker">${SECTION[+k]}</span>${live(k) ? liveBadge(live(k)) : `<span class="livebadge">${RECORDED}</span>`}</div><h1>${esc(sc.title)}</h1>`;
+  const cf = sc && CFG_OF[+k] ? DATA.cfg[CFG_OF[+k]] : null;
+  const cfgHTML = cf ? `<div class="cmds cfgbox"><h2>설정한 것 · README ${CFG_OF[+k]}절</h2><pre class="cfg">${cf.map(b => b.code.split('\n').map(l => {
+      const e = esc(l); if (b.lang === 'diff') return l.startsWith('+') ? `<span class="add">${e}</span>` : l.startsWith('-') ? `<span class="del">${e}</span>` : e;
+      return e.replace(/(^|\s)(#.*)$/, (m0, sp, cm) => `${sp}<span class="cm">${cm}</span>`); }).join('\n')).join('\n\n')}</pre></div>` : '';
+  const tabs = cf ? `<div class="ctabs"><button data-t="run" class="on">이번 단계 명령 · 확인</button><button data-t="cfg">설정한 것 · README ${CFG_OF[+k]}절</button></div>` : '';
+  const tail = sc ? tabs + cfgHTML + `<div class="cmds runbox"><h2>이번 단계 명령 · 확인</h2><pre>${sc.cmds.map(c => { const mac = c.startsWith('[Mac] ');
+      if (c.startsWith('(')) return `<span class="p">${esc(c)}</span>`;   // (다음 분까지 대기) 같은 설명 줄은 명령이 아니다
+      return `<span class="p">${mac ? '[Mac] ' : ''}$ </span>${esc(mac ? c.slice(6) : c)}`; }).join('\n')}</pre></div>
+    <div class="point"><h2>확인 포인트</h2><p>${esc(sc.point)}</p></div>` : '';
+  $('#scene').innerHTML = `<div class="inner ${tail ? 'two' : ''} ${['intro', 'v2'].includes(k) ? 'fill' : ''}"><div class="head">${head}</div><div class="vis">${V[k].html()}</div>${tail ? `<div class="side ${cf ? 'tabbed' : ''}" data-tab="run">${tail}</div>` : ''}</div>`;
+  document.querySelectorAll('.ctabs button').forEach(b => b.onclick = () => { const s = b.closest('.side'); s.dataset.tab = b.dataset.t;
+    s.querySelectorAll('.ctabs button').forEach(x => x.classList.toggle('on', x === b)); });
+  $('#scene').scrollTop = 0;
+  V[k].play();
+  $('#label').textContent = k === 'intro' ? '전체 그림' : /^v\d$/.test(k) ? `검증 ${k.slice(1)}` : `[${k}]`;
+  $('#dots').innerHTML = KEYS.map((_, i) => `<i class="${i === cur ? 'on' : ''}" data-i="${i}" title="${KEYS[i]}"></i>`).join('');
+  document.querySelectorAll('#dots i').forEach(d => d.onclick = () => go(+d.dataset.i));
+  $('#prev').disabled = cur === 0; $('#next').disabled = cur === KEYS.length - 1;
+}
+function go(i, fromHash) { cur = Math.max(0, Math.min(KEYS.length - 1, i)); if (!fromHash) history.replaceState(null, '', cur ? '#' + KEYS[cur] : location.pathname); render(); }
+function fromHash() { const h = decodeURIComponent(location.hash.slice(1)).split('~')[0]; const i = KEYS.indexOf(h || 'intro'); loadLive(() => go(i < 0 ? 0 : i, true)); }
+addEventListener('hashchange', fromHash);       // demo.sh가 #번호(~토큰)를 바꾸면 실행 결과를 다시 읽고 장면을 그린다
+$('#prev').onclick = () => go(cur - 1); $('#next').onclick = () => go(cur + 1); $('#replay').onclick = () => render();
+document.addEventListener('keydown', e => {
+  if (['ArrowRight', 'PageDown'].includes(e.key)) { e.preventDefault(); go(cur + 1); }
+  if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(cur - 1); } });
+/* 여백 조절: [ ] 양옆, { } 상단 (이 브라우저에만 기억) */
+const M = { gutter: { v: 64, min: 16, max: 160, name: '양옆 여백' }, top: { v: 40, min: 8, max: 160, name: '위아래 여백' } };
+Object.entries(M).forEach(([k, m]) => { try { const g = +localStorage.getItem('b4-1-' + k); if (g >= m.min && g <= m.max) m.v = g; } catch (e) {} });
+function setM(k, v, show) { const m = M[k]; m.v = Math.max(m.min, Math.min(m.max, v)); document.documentElement.style.setProperty('--' + k, m.v + 'px');
+  try { localStorage.setItem('b4-1-' + k, String(m.v)); } catch (e) {}
+  if (show) { const tt = $('#toast'); tt.textContent = `${m.name} ${m.v}px`; tt.classList.add('show'); clearTimeout(setM.t); setM.t = setTimeout(() => tt.classList.remove('show'), 1200); } }
+Object.keys(M).forEach(k => setM(k, M[k].v, false));
+document.addEventListener('keydown', e => {
+  if (e.key === ']') setM('gutter', M.gutter.v + 8, true); if (e.key === '[') setM('gutter', M.gutter.v - 8, true);
+  if (e.key === '}') setM('top', M.top.v + 8, true); if (e.key === '{') setM('top', M.top.v - 8, true); });
+fromHash();
+</script>
+</body>
+</html>
