@@ -29,3 +29,9 @@ agent-app-linux-*
 
 # 학습 자료(로컬 전용)
 docs/concepts.md
+
+# 학습용 자료(비공개) — 이름에 '학습'이 들어간 docs의 HTML
+docs/*학습*.html
+
+# 시연 중 실행 결과(발표 화면 연동용, 매번 새로 씀)
+/docs/.live/

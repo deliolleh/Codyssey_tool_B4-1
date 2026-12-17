@@ -8,11 +8,11 @@
 |---|---|
 | 실습 환경 | macOS(Apple Silicon)의 multipass VM `agent` — Ubuntu 22.04.5 LTS, aarch64, CPU 2 · 메모리 4GB · 디스크 15GB |
 | 제공 앱 | `agent-app-linux-arm64` (arm64 빌드) |
-| 결과물 | 리눅스 환경 설정(SSH·방화벽·계정·권한·환경 변수·cron) + [`bin/monitor.sh`](../bin/monitor.sh) |
-| 검증 방법 | [`check.sh`](../check.sh)가 맥에서 SSH로 VM에 접속해 섹션별 수용 기준을 검사하고, 출력 원문을 그대로 증거로 남김 |
-| 최종 검증 | 2026-12-10 15:25 ~ 15:26 — **46개 검사 전부 PASS** |
-| 증거 | 스크린샷과 같은 실행의 출력 원문: [`docs/evidence/`](evidence/) |
-| 구성 시각화 | [`docs/시각화.html`](시각화.html) — 네트워크·방화벽, 계정×경로 권한표, monitor.sh 흐름, cron→로그 (내려받아 브라우저로 열기, 오프라인 동작) |
+| 결과물 | 리눅스 환경 설정(SSH·방화벽·계정·권한·환경 변수·cron) + [`bin/monitor.sh`](bin/monitor.sh) |
+| 검증 방법 | [`check.sh`](check.sh)가 맥에서 SSH로 VM에 접속해 섹션별 수용 기준을 검사하고, 출력 원문을 그대로 증거로 남김 |
+| 최종 검증 | 2026-12-14 22:46 ~ 22:47 — **46개 검사 전부 PASS** |
+| 증거 | 스크린샷과 같은 실행의 출력 원문: [`docs/evidence/`](docs/evidence/) |
+| 시연 화면 | [`docs/발표.html`](docs/발표.html) — `demo.sh`와 나란히 띄우는 해설 화면. 시연 단계마다 그림이 자동 재생되고, Chrome·Safari에 열어 두면 `demo.sh`가 장면을 함께 넘긴다(내려받아 브라우저로 열기, 오프라인 동작) |
 
 ### 명세 요구 → 적용 → 증거
 
@@ -27,6 +27,16 @@
 | ⑦ monitor.log 누적 기록 | 매분 한 줄, 10MB 초과 시 회전(최대 10개) | [6-log](#6-monitorsh) |
 | ⑧ crontab 매분 실행, 1분 후 로그 증가 | agent-admin의 crontab | [7-cron](#7-자동-실행-cron) |
 
+### 저장소 구성
+
+| 경로 | 내용 |
+|---|---|
+| [`bin/monitor.sh`](bin/monitor.sh) | 결과물: 시스템 관제 스크립트 (VM의 `/opt/agent-app/bin/monitor.sh`로 배포) |
+| [`check.sh`](check.sh) · [`check/`](check/) | 수용 기준 검사 — 맥에서 SSH로 VM을 검사, 결과 원문을 `evidence/`에 저장 |
+| [`demo.sh`](demo.sh) | 시연 스크립트 — 단계마다 명령을 보여주고 Enter로 실행. `--auto`(리허설), `--no-sync`(화면 연동 끄기) |
+| [`docs/발표.html`](docs/발표.html) | 시연 해설 화면 — 터미널(`demo.sh`) 옆에 띄우면 단계에 맞춰 함께 넘어감 |
+| [`docs/evidence/`](docs/evidence/) | 증거: 스크린샷 + 같은 실행의 출력 원문 |
+
 ---
 
 ## 0. 실습 환경
@@ -39,7 +49,7 @@ multipass launch 22.04 --name agent --cpus 2 --memory 4G --disk 15G
 - 메모리를 4GB로 지정한 이유: 기본 1GB면 MEM 임계값(10%)을 늘 넘기기 때문
 - SSH 포트를 바꾼 뒤에는 multipass의 기본 통로(22번 SSH)가 끊기므로, 이후 모든 작업은 맥에서 `ssh -p 20022`로 진행
 
-![0-env](evidence/0-env.png)
+![0-env](docs/evidence/0-env.png)
 
 ---
 
@@ -66,7 +76,7 @@ sudo sshd -t && sudo systemctl restart ssh
 | 포트 전환 순서: 추가 → 확인 → 제거 | 새 통로를 확인하기 전까지 기존 통로를 유지해 원격 접속이 끊기지 않게 함 |
 | 파일 확인 대신 `sshd -T`로 확인 | 파일 내용이 아니라 **실제로 적용된 값**을 봄(다른 설정 파일이 덮어쓸 수 있으므로) |
 
-![1-ssh](evidence/1-ssh.png)
+![1-ssh](docs/evidence/1-ssh.png)
 
 ---
 
@@ -88,7 +98,7 @@ sudo ufw --force enable      # 20022 리슨을 확인한 뒤에 켬
 
 "허용하지 않은 포트는 막힌다"는 것은 규칙 목록이 아니라 **실제 접속**으로 확인했습니다(2026-11-30). 임시 리스너(8080, 15034)를 띄우고 맥에서 접속해 보니, 방화벽을 켜기 전에는 셋 다 접속됐고 켠 뒤에는 20022·15034만 접속되고 **8080은 시간 초과**가 났습니다. 재부팅 후에도 `Status: active`가 유지됐습니다.
 
-![2-firewall](evidence/2-firewall.png)
+![2-firewall](docs/evidence/2-firewall.png)
 
 ---
 
@@ -113,7 +123,7 @@ agent-admin ALL=(root) NOPASSWD: /usr/sbin/ufw status
 | agent-admin에게 `ufw status` **한 명령만** sudo 허용 | monitor.sh의 방화벽 점검에 root 권한이 필요함. sudo를 통째로 주지 않고 필요한 명령만 허용(최소 권한) |
 | agent 계정 3개는 비밀번호·SSH 키 없음 | 명세가 이 계정들의 원격 접속을 요구하지 않으므로 들어오는 문을 최소로 둠 |
 
-![3-accounts](evidence/3-accounts.png)
+![3-accounts](docs/evidence/3-accounts.png)
 
 ---
 
@@ -142,7 +152,7 @@ sudo setfacl -m g:agent-core:rwx   -m d:g:agent-core:rwx   /opt/agent-app/api_ke
 
 계정별로 실제 읽기·쓰기·거부를 시험한 17건이 모두 PASS였습니다(2026-12-04). 예를 들어 agent-test가 업로드 폴더에 쓰기는 되지만 `api_keys`는 목록 조회부터 거부되고, agent-admin이 만든 로그에 agent-dev가 이어 쓸 수 있습니다.
 
-![4-dirs](evidence/4-dirs.png)
+![4-dirs](docs/evidence/4-dirs.png)
 
 ---
 
@@ -169,8 +179,11 @@ unset ENV_FILE
 ```bash
 # 키 파일(정확히 한 줄)
 printf '%s\n' agent_api_key_test | sudo tee /opt/agent-app/api_keys/t_secret.key
-# 앱 실행: agent-admin, 터미널을 닫아도 계속 돌도록 tmux 세션에서
-sudo -iu agent-admin tmux new-session -d -s agent -x 120 -y 50 /opt/agent-app/app/agent-app-linux-arm64
+# 앱 실행: agent-admin, 터미널을 닫아도 계속 돌도록 tmux 세션에서.
+# 화면 출력의 처음 40줄(Boot 5단계)은 boot.log에 남긴다 — tmux 화면 기록은 2,000줄을 넘으면 밀려나기 때문
+sudo -iu agent-admin tmux new-session -d -s agent -x 120 -y 50
+sudo -iu agent-admin tmux pipe-pane -t agent "head -n 40 > /var/log/agent-app/boot.log"
+sudo -iu agent-admin tmux send-keys -t agent /opt/agent-app/app/agent-app-linux-arm64 Enter
 ```
 
 | 선택 | 이유 |
@@ -190,13 +203,20 @@ sudo -iu agent-admin tmux new-session -d -s agent -x 120 -y 50 /opt/agent-app/ap
 
 참고로 `agent_api_key_test`는 명세가 준 공용 테스트 값이며 실제 자격증명이 아닙니다.
 
-![5-app](evidence/5-app.png)
+![5-app](docs/evidence/5-app.png)
 
 ---
 
 ## 6. monitor.sh
 
-소스는 [`bin/monitor.sh`](../bin/monitor.sh)이고, `/opt/agent-app/bin/monitor.sh`(agent-dev:agent-core 750)로 배포했습니다.
+소스는 [`bin/monitor.sh`](bin/monitor.sh)이고, `/opt/agent-app/bin/monitor.sh`(agent-dev:agent-core 750)로 배포했습니다.
+
+```bash
+# [Mac] 저장소의 원본을 VM으로 복사한 뒤, 소유자·그룹·권한을 정해 설치
+scp -P 20022 bin/monitor.sh ubuntu@192.168.252.2:/tmp/
+sudo install -o agent-dev -g agent-core -m 0750 /tmp/monitor.sh /opt/agent-app/bin/monitor.sh
+sudo bash -n /opt/agent-app/bin/monitor.sh    # 문법 검사
+```
 
 | 단계 | 동작 | 실패 시 |
 |---|---|---|
@@ -213,11 +233,11 @@ sudo -iu agent-admin tmux new-session -d -s agent -x 120 -y 50 /opt/agent-app/ap
 
 실행 결과(⑥):
 
-![6-monitor](evidence/6-monitor.png)
+![6-monitor](docs/evidence/6-monitor.png)
 
 monitor.log 누적 기록(⑦):
 
-![6-log](evidence/6-log.png)
+![6-log](docs/evidence/6-log.png)
 
 경고와 실패 동작은 상태를 일부러 바꿔서 시험했습니다(2026-12-07).
 
@@ -246,9 +266,9 @@ agent-admin의 crontab:
 | 화면 출력은 버리고 오류(stderr)만 `cron-error.log`에 | 정상 기록은 monitor.log에 남음. 로그를 열기 전에 실패하는 경우(env 파일, 권한)에도 흔적이 남음. 파일이 0바이트면 실패가 없었다는 뜻 |
 | root가 아닌 agent-admin의 crontab | 명세 지정. monitor.sh는 root 권한 없이 동작하도록 설계함 |
 
-"매분 자동 실행"은 cron 자체의 실행 기록(journal)과 로그 증가를 맞춰 보는 방식으로 확인했습니다. cron이 실행된 각 분마다 monitor.log에 정상 줄이 정확히 1줄씩 늘었습니다.
+"매분 자동 실행"은 cron 자체의 실행 기록(journal)과 로그 증가를 맞춰 보는 방식으로 확인했습니다. cron이 monitor.sh를 실행한 시각마다 **10초 안에** monitor.log에 정상 줄이 생겼습니다. 이 기준은 시연·검사 중에 monitor.sh를 직접 실행해 생긴 줄을 cron 실행과 구분하기 위한 것입니다.
 
-![7-cron](evidence/7-cron.png)
+![7-cron](docs/evidence/7-cron.png)
 
 ---
 
