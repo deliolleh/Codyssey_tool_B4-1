@@ -8,8 +8,8 @@ show "sudo cat -A /opt/agent-app/api_keys/t_secret.key"
 [ "$(sudo cat -A /opt/agent-app/api_keys/t_secret.key)" = 'agent_api_key_test$' ]; result $? "5-3 키 파일 내용 정확히 1줄"
 show "ps -o user=,pid=,ni=,cmd= -C agent-app-linux"
 u=$(ps -o user= -C agent-app-linux | sort -u); [ -n "$u" ] && ! echo "$u" | grep -qx root; result $? "5-4 앱이 root가 아닌 계정($u)으로 실행"
-show "sudo -iu agent-admin tmux capture-pane -p -t agent -S - | grep -E '\[[1-5]/5\]|READY'"
-b=$(sudo -iu agent-admin tmux capture-pane -p -t agent -S - 2>/dev/null)
+show "sudo grep -E '\[[1-5]/5\]|READY' /var/log/agent-app/boot.log   # 앱 시작 시 처음 40줄 기록"
+b=$(sudo cat /var/log/agent-app/boot.log 2>/dev/null)
 [ "$(echo "$b" | grep -cE '\[[1-5]/5\].*\[OK\]')" -eq 5 ] && echo "$b" | grep -q 'Agent READY'; result $? "5-5 Boot 5단계 [OK] + Agent READY"
 show "ss -tlnH 'sport = :15034'"
 ss -tlnH 'sport = :15034' | grep -q '0.0.0.0:15034'; result $? "5-6 0.0.0.0:15034 LISTEN"
