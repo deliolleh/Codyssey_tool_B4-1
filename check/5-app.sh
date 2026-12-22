@@ -10,10 +10,16 @@ show "ps -o user=,pid=,ni=,cmd= -C agent-app-linux"
 u=$(ps -o user= -C agent-app-linux | sort -u); [ -n "$u" ] && ! echo "$u" | grep -qx root; result $? "5-4 앱이 root가 아닌 계정($u)으로 실행"
 show "sudo grep -E '\[[1-5]/5\]|READY' /var/log/agent-app/boot.log   # 앱 시작 시 처음 40줄 기록"
 b=$(sudo cat /var/log/agent-app/boot.log 2>/dev/null)
-# boot.log는 마지막 시작 때의 기록이라 앱이 없어도 READY가 남는다 → 지금 실행 중인 앱의 시작 이후에 쓰였는지도 본다
+# boot.log는 마지막 시작 때의 기록이라 앱이 없어도 READY가 남는다 → 지금 돌고 있는 앱의 tmux 세션이 만들어진 뒤에 쓰였는지도 본다.
+# 기준을 프로세스 실행 시간(ps etimes)으로 잡지 않는 이유: VM이 잠시 멈추면 실행 시간은 멈추고 시계만 앞으로 맞춰져 시작 시각이 늦게 계산된다.
+# tmux 세션 생성 시각과 boot.log 수정 시각은 둘 다 그 순간의 시계로 기록되어 어긋나지 않는다.
 pid=$(pgrep -o -x agent-app-linux); mt=$(sudo stat -c %Y /var/log/agent-app/boot.log 2>/dev/null || echo 0); fresh=1
-if [ -n "$pid" ]; then st=$(( $(date +%s) - $(ps -o etimes= -p "$pid" | tr -d ' ') )); [ "$mt" -ge $((st - 5)) ] && fresh=0; fi
-[ $fresh -eq 0 ] || echo "(boot.log가 지금 실행 중인 앱의 기록이 아님: 기록 $(date -d @"$mt" '+%m-%d %T'), 앱 시작 ${pid:+$(date -d @"$st" '+%m-%d %T')}${pid:-없음})"
+pane=$(sudo -iu agent-admin tmux display -p -t agent '#{pane_pid}' 2>/dev/null); made=$(sudo -iu agent-admin tmux display -p -t agent '#{session_created}' 2>/dev/null)
+[ -n "$pid" ] && [ -n "$pane" ] && [ "$(ps -o ppid= -p "$pid" | tr -d ' ')" = "$pane" ] && [ "$mt" -ge "${made:-9999999999}" ] && fresh=0
+if [ $fresh -ne 0 ]; then
+    [ -n "$pid" ] && a="실행 중" || a="없음"; [ -n "$made" ] && t="$(date -d @"$made" '+%m-%d %T') 생성" || t="없음"
+    echo "(boot.log가 지금 실행 중인 앱의 기록이 아님: 기록 $(date -d @"$mt" '+%m-%d %T'), 앱 $a, tmux 세션 $t)"
+fi
 [ $fresh -eq 0 ] && [ "$(echo "$b" | grep -cE '\[[1-5]/5\].*\[OK\]')" -eq 5 ] && echo "$b" | grep -q 'Agent READY'; result $? "5-5 Boot 5단계 [OK] + Agent READY"
 show "ss -tlnH 'sport = :15034'"
 ss -tlnH 'sport = :15034' | grep -q '0.0.0.0:15034'; result $? "5-6 0.0.0.0:15034 LISTEN"

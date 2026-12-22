@@ -36,7 +36,8 @@ return id of w")
     sleep 0.5; touch "$TMP/$s.go"
     for i in $(seq 1 120); do [ -f "$TMP/$s.done" ] && break; sleep 0.5; done
     sleep 1
-    # 창 안의 출력 영역만 좌표로 캡처한다(제목 표시줄의 사용자명·경로는 찍지 않음, 높이는 출력 줄 수만큼)
+    # Terminal 창 자체를 캡처한 뒤(-l: 다른 창이 위에 있어도 이 창만 찍힘) 출력 영역만 잘라낸다
+    # (화면 좌표 캡처는 위를 덮은 다른 앱 창이 찍힌 적이 있어 쓰지 않는다. 제목 표시줄의 사용자명·경로도 잘라냄)
     b=$(term "get bounds of window id $wid")            # 왼쪽, 위, 오른쪽, 아래 (포인트)
     IFS=', ' read -r L T R B <<< "$b"
     TB=28; PAD=4                                         # 제목 표시줄 높이, 위 여백
@@ -44,7 +45,12 @@ return id of w")
     n=$(( $(wc -l < "evidence/$s.txt") + 3 ))
     ch=$(awk -v n=$n -v lh=$lh -v p=$PAD 'BEGIN{printf "%d", n*lh + p*2 + 2}')
     [ $ch -gt $((B-T-TB)) ] && ch=$((B-T-TB))
-    if [ -n "$wid" ] && screencapture -x -R "$L,$((T+TB)),$((R-L)),$ch" "evidence/$s.png" 2>/dev/null; then echo "캡처: evidence/$s.png"
+    full="$TMP/$s-window.png"
+    if [ -n "$wid" ] && screencapture -x -o -l"$wid" "$full" 2>/dev/null && [ -s "$full" ]; then
+        W=$(sips -g pixelWidth "$full" | awk '/pixelWidth/{print $2}')
+        k=$(awk -v w=$W -v p=$((R-L)) 'BEGIN{printf "%.4f", w/p}')       # 화면 배율(레티나 2)
+        top=$(awk -v t=$TB -v k=$k 'BEGIN{printf "%d", t*k}'); h=$(awk -v c=$ch -v k=$k 'BEGIN{printf "%d", c*k}')
+        sips --cropOffset "$top" 0 -c "$h" "$W" "$full" --out "evidence/$s.png" >/dev/null && echo "캡처: evidence/$s.png"
     else echo "캡처 실패: $s"; failed+=("$s"); fi
     touch "$TMP/$s.close"; sleep 1
     [ -n "$wid" ] && term "close window id $wid" >/dev/null

@@ -1,9 +1,9 @@
-== 4. 디렉토리·권한 (2026-12-14 22:47:15, agent) ==
+== 4. 디렉토리·권한 (2026-12-22 13:52:04, agent) ==
 $ sudo ls -ld /opt/agent-app /opt/agent-app/upload_files /opt/agent-app/api_keys /var/log/agent-app
 drwxr-x---  6 root agent-common 4096 Dec  5 14:47 /opt/agent-app
 drwxrws---+ 2 root agent-core   4096 Dec  5 14:47 /opt/agent-app/api_keys
 drwxrws---+ 2 root agent-common 4096 Dec  4 16:24 /opt/agent-app/upload_files
-drwxrws---+ 2 root agent-core   4096 Dec 14 19:16 /var/log/agent-app
+drwxrws---+ 2 root agent-core   4096 Dec 20 01:54 /var/log/agent-app
 $ sudo getfacl -p /opt/agent-app/upload_files /opt/agent-app/api_keys /var/log/agent-app 2>/dev/null | grep -Ev '^$'
 # file: /opt/agent-app/upload_files
 # owner: root

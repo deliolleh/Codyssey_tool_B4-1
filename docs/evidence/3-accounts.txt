@@ -1,4 +1,4 @@
-== 3. 계정·그룹 (2026-12-14 22:47:10, agent) ==
+== 3. 계정·그룹 (2026-12-22 13:51:59, agent) ==
 $ id agent-admin; id agent-dev; id agent-test
 uid=1001(agent-admin) gid=1003(agent-admin) groups=1003(agent-admin),1001(agent-common),1002(agent-core)
 uid=1002(agent-dev) gid=1004(agent-dev) groups=1004(agent-dev),1001(agent-common),1002(agent-core)
