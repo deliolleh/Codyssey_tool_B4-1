@@ -10,7 +10,7 @@
 | 제공 앱 | `agent-app-linux-arm64` (arm64 빌드) |
 | 결과물 | 리눅스 환경 설정(SSH·방화벽·계정·권한·환경 변수·cron) + [`bin/monitor.sh`](bin/monitor.sh) |
 | 검증 방법 | [`check.sh`](check.sh)가 맥에서 SSH로 VM에 접속해 섹션별 수용 기준을 검사하고, 출력 원문을 그대로 증거로 남김 |
-| 최종 검증 | 2026-12-14 22:46 ~ 22:47 — **46개 검사 전부 PASS** |
+| 최종 검증 | 2026-12-22 13:51 ~ 13:52 — **46개 검사 전부 PASS** |
 | 증거 | 스크린샷과 같은 실행의 출력 원문: [`docs/evidence/`](docs/evidence/) |
 | 시연 화면 | [`docs/발표.html`](docs/발표.html) — `demo.sh`와 나란히 띄우는 해설 화면. 시연 단계마다 그림이 자동 재생되고, Chrome·Safari에 열어 두면 `demo.sh`가 장면을 함께 넘긴다(내려받아 브라우저로 열기, 오프라인 동작) |
 
@@ -92,7 +92,7 @@ sudo ufw --force enable      # 20022 리슨을 확인한 뒤에 켬
 
 | 선택 | 이유 |
 |---|---|
-| UFW | Ubuntu에 기본 설치돼 있고, "두 포트만 허용" 규칙에는 firewalld의 존 기능이 필요 없음 |
+| 도구: **UFW** (firewalld 대신) | 둘 다 커널 방화벽(netfilter) 규칙을 만드는 관리 도구. UFW는 Ubuntu에 기본 설치돼 있고 규칙을 한 줄씩 쌓는 방식이라 "두 포트만 허용"에 맞음. firewalld의 존(zone)·runtime/permanent 구분은 출발지별로 규칙을 크게 나눌 때 유용하지만 이 과제에는 필요 없음 |
 | 20022는 `192.168.252.0/24`(맥 내부 가상 네트워크)에서만 허용 | VM과 이를 감싸는 맥을 한 컴퓨터로 보고, 관리 통로(SSH)는 그 안쪽에서만 열어 둠. 명세보다 엄격한 쪽 |
 | 아웃바운드는 기본 허용 | 명세는 인바운드만 지정. VM이 맥 내부 네트워크에만 있어 아웃바운드 통제의 효과보다 비용이 큼 |
 
@@ -111,6 +111,14 @@ sudo usermod -aG agent-common,agent-core agent-admin
 sudo usermod -aG agent-common,agent-core agent-dev
 sudo usermod -aG agent-common agent-test
 ```
+
+| 계정 | 명세의 역할 | 그룹 | 할 수 있는 것 | 못 하는 것 |
+|---|---|---|---|---|
+| agent-admin | 운영/관리, cron 실행자 | common, core | 앱 실행, crontab으로 monitor.sh 매분 실행, 로그 읽기·쓰기, `sudo ufw status` 한 명령 | monitor.sh 수정(파일 그룹 권한 `r-x`) |
+| agent-dev | 개발/운영, monitor.sh 작성자 | common, core | monitor.sh 작성·수정(`bin`과 스크립트의 소유자), 키·로그 접근 | sudo, 자동 실행 |
+| agent-test | QA/테스트 | common | 업로드 폴더 읽기·쓰기 | 키·로그·스크립트·`AGENT_*` 환경 변수 |
+
+분리 기준은 **역할에 필요한 것만 준다**(최소 권한)입니다. 테스트 역할은 업로드 파일만 다루면 되므로 핵심 그룹(agent-core)에서 뺐고, 스크립트는 작성자(agent-dev)와 실행자(agent-admin)를 나눴습니다.
 
 sudo 규칙(`/etc/sudoers.d/agent-admin-ufw`, `visudo -cf` 검사를 통과한 것만 설치):
 
@@ -231,6 +239,17 @@ sudo bash -n /opt/agent-app/bin/monitor.sh    # 문법 검사
 | 로그 회전을 스크립트에 내장 | 매분 실행 때마다 크기를 검사하므로, 회전이 monitor.sh 실행 결과에 그대로 보임 |
 | 소수 비교는 awk | Bash의 비교 연산은 정수만 다룸 |
 
+명령 선택:
+
+| 확인 | 쓴 명령 | 대신 쓰지 않은 것과 이유 |
+|---|---|---|
+| 프로세스 | `pgrep -x agent-app-linux` | `ps aux \| grep …`은 grep 자신이 결과에 섞이고 이름 일부만 맞아도 걸림. `-x`는 정확히 같은 이름만. 커널은 프로세스 이름을 15자로 잘라 보관해서 `agent-app-linux-arm64` → `agent-app-linux` |
+| 포트 | `ss -tlnH "sport = :15034"` | `netstat`은 net-tools 패키지라 Ubuntu 22.04에 기본 설치돼 있지 않음(이 VM에도 없음). `ss`는 기본 설치이고, 필터로 그 포트의 LISTEN 소켓만 조회 |
+| CPU | `/proc/stat`을 1초 간격으로 두 번 읽음 | `top`은 대화형이고 첫 화면 값이 부정확할 수 있음. 두 시점의 누적 시간 차이로 그 1초의 사용률을 계산 |
+| 메모리 | `(MemTotal − MemAvailable) / MemTotal` | `MemFree`(완전히 빈 메모리)로 계산하면 캐시까지 사용 중으로 잡혀 실제보다 높게 나옴. `MemAvailable`은 캐시처럼 바로 비울 수 있는 메모리를 쓸 수 있는 것으로 침 |
+| 디스크 | `df -P /` | `-P`(POSIX 형식)는 장치 이름이 길어도 한 줄로 출력되어 다섯 번째 칸(Use%)을 안정적으로 읽음 |
+| 방화벽 | `sudo -n /usr/sbin/ufw status` | `-n`은 비밀번호를 묻지 않고 바로 실패(cron에는 입력할 사람이 없음). sudoers에 이 경로·인자만 허용 |
+
 실행 결과(⑥):
 
 ![6-monitor](docs/evidence/6-monitor.png)
@@ -266,11 +285,60 @@ agent-admin의 crontab:
 | 화면 출력은 버리고 오류(stderr)만 `cron-error.log`에 | 정상 기록은 monitor.log에 남음. 로그를 열기 전에 실패하는 경우(env 파일, 권한)에도 흔적이 남음. 파일이 0바이트면 실패가 없었다는 뜻 |
 | root가 아닌 agent-admin의 crontab | 명세 지정. monitor.sh는 root 권한 없이 동작하도록 설계함 |
 
+crontab 줄의 출력 방향 표기:
+
+| 표기 | 뜻 | 이 과제에서 |
+|---|---|---|
+| `>` | 파일을 **비우고 새로** 쓴다(덮어쓰기). `>`만 쓰면 표준 출력(1번)이 대상 | `>/dev/null`: 화면 출력을 버림(`/dev/null`은 쓰면 사라지는 특수 파일). 앱의 `boot.log`도 `>`라서 앱을 띄울 때마다 **이번 시작의 기록만** 남음 |
+| `>>` | 파일 **끝에 이어서** 쓴다(추가) | |
+| `2>>` | 표준 오류(2번)를 이어서 쓴다 | `2>>cron-error.log`: 매분 실행의 오류가 지워지지 않고 쌓임 |
+
 "매분 자동 실행"은 cron 자체의 실행 기록(journal)과 로그 증가를 맞춰 보는 방식으로 확인했습니다. cron이 monitor.sh를 실행한 시각마다 **10초 안에** monitor.log에 정상 줄이 생겼습니다. 이 기준은 시연·검사 중에 monitor.sh를 직접 실행해 생긴 줄을 cron 실행과 구분하기 위한 것입니다.
 
 ![7-cron](docs/evidence/7-cron.png)
 
 ---
+
+## 로그 관리: 회전 방식과 급증 대응
+
+### 회전 방식: 스크립트 내장 vs logrotate
+
+명세는 monitor.log를 "최대 10MB/10개 파일 유지(방법 자유: logrotate 사용 또는 스크립트 로직 구현)"로 정했습니다. 이 과제는 **스크립트 로직**을 골랐습니다.
+
+| | 스크립트 내장 (채택) | logrotate |
+|---|---|---|
+| 크기를 검사하는 때 | monitor.sh가 실행될 때마다, 즉 **매분** | logrotate가 실행될 때. Ubuntu 기본은 하루 한 번(`logrotate.timer`)이라, 그사이에는 10MB를 넘어 커질 수 있음 → 자주 검사하려면 별도 실행 주기가 필요 |
+| 설정 위치 | 스크립트 상수 `LOG_MAX_BYTES`, `LOG_KEEP` | `/etc/logrotate.d/` 아래 설정 파일 |
+| 회전 확인 | monitor.sh 출력과 로그에 `[INFO] monitor.log rotated` | `/var/lib/logrotate/status`, `logrotate -d`(시험 실행) |
+| 압축·날짜 기준 보존 | 직접 구현해야 함 | `compress`, `maxage` 같은 옵션 한 줄 |
+| 여러 로그를 함께 관리 | 대상마다 로직 추가 | 한 설정 블록에 파일을 나열 |
+
+스크립트를 고른 이유는 두 가지입니다. ① monitor.sh가 매분 실행되므로 10MB 기준을 실행마다 지킬 수 있고, ② 회전 결과가 monitor.sh 실행 결과에 그대로 보여 검증하기 쉽습니다. 같은 정책을 logrotate로 쓰면 아래와 같습니다(**참고용, 적용하지 않음**).
+
+```
+/var/log/agent-app/monitor.log {
+    size 10M
+    rotate 9                          # monitor.log + 회전본 9개 = 10개
+    missingok
+    notifempty
+    create 0660 agent-admin agent-core
+    su agent-admin agent-core         # 로그 폴더가 root 전용이 아니라(2770) 실행 계정을 지정
+}
+```
+
+VM에서 시험 실행(`logrotate -d`, 아무것도 바꾸지 않음)으로 확인했습니다(2026-12-22). `su` 줄이 없으면 "parent directory has insecure permissions"로 회전을 건너뛰고, 있으면 agent-admin(uid 1001)·agent-core(gid 1002)로 전환해 처리합니다. 설정 파일은 root 소유, 그룹·기타 쓰기 금지(0644)여야 읽힙니다. 회전 타이머는 `logrotate.timer`의 `OnCalendar=daily`입니다.
+
+알려진 한계: monitor.log만 회전하고 `cron-error.log`는 회전하지 않습니다. 평소 0바이트이고 monitor.sh가 로그를 열기도 전에 실패할 때만 늘어나지만, 그 실패가 계속되면 계속 커집니다. logrotate를 쓴다면 위 블록에 함께 넣어 관리할 수 있습니다.
+
+### 로그가 급증할 때
+
+| 단계 | 할 일 |
+|---|---|
+| 감지 | monitor.sh가 디스크 사용률 80% 초과 시 `[WARNING] DISK threshold exceeded`를 남김. 어떤 로그가 커졌는지는 `sudo du -sh /var/log/agent-app`, `sudo ls -lS /var/log/agent-app` |
+| 단기: 공간 확보 | 먼저 원인 확인(같은 ERROR가 반복되는지 등). 오래된 회전본(`.9` 쪽)부터 삭제. **쓰고 있는 파일은 `rm` 대신 `: > 파일`로 비움**: `rm`으로 지우면 그 파일을 열고 있는 프로세스가 계속 붙잡고 있어 디스크 공간이 돌아오지 않음. VM에서 200MB 파일을 열어 둔 채 시험(2026-12-22): `rm` 뒤 여유 공간 변화 없음(`/proc/<pid>/fd`에 `(deleted)`로 남음), 프로세스 종료 뒤에야 200MB 회복. `: >`는 즉시 회복 |
+| 중기: 재발 방지 | 반복 오류의 원인 수정, 회전 기준·보관 개수 조정, 날짜 기준 압축·삭제(명세 보너스 2: 7일 지나면 압축, 30일 지나면 삭제) 도입 |
+
+이 구조에서 monitor.log는 회전 때문에 최대 약 100MB(10MB × 10개)를 넘지 않습니다. 앱 자신의 로그(`agent_app.log`)는 앱이 약 1MB마다 회전하고 회전본 3개를 유지합니다(관찰: `.1`~`.3`이 각각 약 1MB).
 
 ## 검증 방법과 재현
 
@@ -282,7 +350,8 @@ check/capture.sh        # (맥 전용) Terminal 창에서 검사를 실행하고
 
 - 검사는 조회만 합니다. 예외는 monitor.sh를 1회 실행하는 것(⑥ 증거)뿐입니다.
 - 상태를 바꿔야 하는 시험(허용하지 않은 포트 차단, Ctrl+C 종료, 실패 시 exit 1, 방화벽 비활성 경고, 10MB 회전)은 자동 검사에 넣지 않았습니다. 위 각 절에 적은 날짜의 시험 기록으로 대신합니다.
-- 검사 스크립트는 구현 과정과 분리된 검토를 한 번 거쳤습니다. 이때 발견된 판정 오류(반복문이 마지막 항목만 판정하던 문제 등)를 고친 뒤 최종 검증을 했습니다.
+- 검사 스크립트는 구현 과정과 분리된 검토를 한 번 거쳤습니다. 이때 발견된 판정 오류(반복문이 마지막 항목만 판정하던 문제 등)를 고친 뒤 최종 검증을 했습니다. 이후 운영 중에 찾은 5-5 판정 오류도 고쳤습니다(아래 "운영 중 관찰한 것").
+- 스크린샷은 Terminal 창 자체를 캡처한 뒤(`screencapture -l`) 출력 영역만 잘라냅니다. 처음에는 화면 좌표로 캡처했는데, 그 위를 덮은 다른 앱 창이 찍힌 적이 있어 바꿨습니다.
 
 ## 운영 중 관찰한 것
 
@@ -290,4 +359,6 @@ check/capture.sh        # (맥 전용) Terminal 창에서 검사를 실행하고
 |---|---|
 | 맥에서 15034로 여러 번 접속 시험을 하자, 이후 접속이 차단된 것처럼 보임 | 방화벽 문제가 아님. 제공 앱이 들어온 연결을 받아 주지 않고 대기열 크기가 1이라, 시험 연결이 대기열을 채운 것(`ss`에서 Recv-Q 2 > backlog 1로 확인). 앱을 재시작해 복구했고, 이후 15034 허용 여부는 UFW 규칙으로 판정 |
 | 15:13·15:14분 cron 실행이 15:15:04~06에 몰려서 실행됨 | VM이 잠시 멈췄다 깨어나면서 cron이 놓친 실행을 따라잡은 것(journal로 확인). 그래서 cron 검사는 로그 줄 수가 아니라 cron 실행 기록을 기준으로 함 |
+| VM을 재부팅해 앱이 꺼졌는데 5-5(Boot 5단계)가 PASS | boot.log는 마지막으로 앱을 띄웠을 때의 기록이라 READY가 남아 있었음. 지금 실행 중인 앱의 tmux 세션이 만들어진 뒤에 쓰인 boot.log인지도 확인하도록 고침 |
+| 위 수정 뒤, 정상인데 5-5가 FAIL | 처음에는 앱 시작 시각을 `ps`의 실행 시간으로 계산했는데, VM이 잠시 멈추면 실행 시간은 멈추고 시계만 앞으로 맞춰져 시작 시각이 15분 늦게 계산됨. 둘 다 그 순간의 시계로 기록되는 tmux 세션 생성 시각과 boot.log 수정 시각을 비교하도록 바꿈 |
 | 검사를 실행하는 ubuntu 계정이 `/opt/agent-app`에 들어가지 못함 | 정책대로의 결과. ubuntu는 agent-common이 아니므로 "기타 사용자"로서 거부됨. 검사에서는 조회 명령에만 `sudo` 사용 |
