@@ -22,21 +22,32 @@ st=$(systemctl is-active cron); echo "$st"
 [ "$st" = active ]
 result $? "7-3 cron 데몬 동작 중"
 
-echo "\$ sudo journalctl -u cron --since \"$SINCE\" | grep '(agent-admin) CMD (/opt/agent-app/bin/monitor.sh'"
-runs=$(sudo journalctl -u cron --since "$SINCE" --no-pager | grep '(agent-admin) CMD (/opt/agent-app/bin/monitor.sh'); echo "$runs"
+echo "\$ sudo journalctl -u cron --since \"$SINCE\" -o short-iso | grep '(agent-admin) CMD (/opt/agent-app/bin/monitor.sh'"
+runs=$(sudo journalctl -u cron --since "$SINCE" --no-pager -o short-iso | grep '(agent-admin) CMD (/opt/agent-app/bin/monitor.sh'); echo "$runs" | cut -c1-100
 echo "\$ sudo awk '\$0 >= \"[$SINCE\"' $LOG   (기준 시각 이후 로그 줄)"
 recent=$(sudo awk -v s="[$SINCE" '$0 >= s' "$LOG"); echo "$recent"
 re='^\[[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\] PID:[0-9]+ CPU:[0-9.]+% MEM:[0-9.]+% DISK_USED:[0-9]+%$'
-now_min=$(date '+%H:%M')
-# 판정: 현재 분(실행 중일 수 있음)을 뺀, cron이 실행된 각 분마다 정상 줄이 정확히 1개
-mins=$(echo "$runs" | awk '{print substr($3,1,5)}' | sort -u | grep -vx "$now_min")
-ok=0; k=0
-for m in $mins; do
-    c=$(echo "$recent" | grep -E "$re" | grep -c "^\[[0-9-]* $m:")
-    echo "  $m  cron 실행 → 정상 줄 ${c}개"; [ "$c" -eq 1 ] || ok=1; k=$((k+1))
-done
+normal=$(echo "$recent" | grep -E "$re")
+# 판정: cron이 monitor.sh를 실행한 각 시각 직후 10초 안에 정상 줄이 생겼는가.
+#       수동 실행(시연·검사 중 monitor.sh 직접 실행)으로 생긴 줄은 시각이 달라 판정에 섞이지 않는다.
+#       방금(15초 안) 실행된 것은 아직 기록 중일 수 있어 제외한다.
+now=$(date +%s); ok=0; k=0; used=0
+while read -r iso _; do
+    [ -z "$iso" ] && continue
+    t=$(date -d "$iso" +%s); [ $((now - t)) -lt 15 ] && continue
+    c=0
+    while read -r l; do
+        [ -z "$l" ] && continue
+        ts=$(date -d "${l:1:19}" +%s)
+        [ "$ts" -ge "$t" ] && [ "$ts" -le $((t + 10)) ] && c=$((c + 1))
+    done <<< "$normal"
+    echo "  $(date -d "@$t" +%T) cron 실행 → 10초 안의 정상 줄 ${c}개"
+    [ "$c" -ge 1 ] || ok=1; k=$((k + 1)); used=$((used + c))
+done <<< "$runs"
+total=$(echo "$normal" | grep -c .)
+[ $((total - used)) -gt 0 ] && echo "  (그 밖의 정상 줄 $((total - used))개 = 수동 실행, 판정에서 제외)"
 [ $k -ge 2 ] || ok=1
-result $ok "7-4 cron이 agent-admin으로 매분 실행되고, 실행한 분마다 로그가 정확히 1줄 증가(지난 ${k}분)"
+result $ok "7-4 cron이 agent-admin으로 매분 실행되고, 실행마다 10초 안에 로그 1줄 증가(지난 ${k}회)"
 
 echo "$recent" | grep -qE 'status unknown|is not active'
 [ $? -ne 0 ] && [ $k -ge 1 ]

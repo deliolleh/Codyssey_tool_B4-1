@@ -1,7 +1,7 @@
-== 1. SSH (20022, root 원격 차단) (2026-12-10 15:25:28, agent) ==
+== 1. SSH (20022, root 원격 차단) (2026-12-14 22:46:58, agent) ==
 $ sudo ss -tlnp | grep sshd
-LISTEN 0      128          0.0.0.0:20022      0.0.0.0:*    users:(("sshd",pid=755,fd=3))            
-LISTEN 0      128             [::]:20022         [::]:*    users:(("sshd",pid=755,fd=4))            
+LISTEN 0      128          0.0.0.0:20022      0.0.0.0:*    users:(("sshd",pid=753,fd=3))            
+LISTEN 0      128             [::]:20022         [::]:*    users:(("sshd",pid=753,fd=4))            
 [PASS] 1-1 sshd가 20022에서 LISTEN
 [PASS] 1-2 22에서는 LISTEN 안 함
 $ sudo sshd -T | grep -Ei '^(port|permitrootlogin) '

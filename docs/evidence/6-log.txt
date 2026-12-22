@@ -1,22 +1,22 @@
-== 6. monitor.log 누적 기록 (2026-12-10 15:26:06, agent) ==
+== 6. monitor.log 누적 기록 (2026-12-14 22:47:25, agent) ==
 $ sudo ls -l /var/log/agent-app/ | grep monitor
--rw-rw----+ 1 agent-admin agent-core  156836 Dec 10 15:26 monitor.log
+-rw-rw----+ 1 agent-admin agent-core  515659 Dec 14 22:47 monitor.log
 $ sudo tail -n 12 /var/log/agent-app/monitor.log
-[2026-12-10 15:20:03] PID:4678 CPU:6.4% MEM:13.7% DISK_USED:16%
-[2026-12-10 15:21:02] PID:4678 CPU:0.0% MEM:8.6% DISK_USED:16%
-[2026-12-10 15:22:02] [WARNING] MEM threshold exceeded (14.9% > 10%)
-[2026-12-10 15:22:02] PID:4678 CPU:4.9% MEM:14.9% DISK_USED:16%
-[2026-12-10 15:23:03] [WARNING] MEM threshold exceeded (11.0% > 10%)
-[2026-12-10 15:23:03] PID:4678 CPU:14.9% MEM:11.0% DISK_USED:16%
-[2026-12-10 15:24:02] [WARNING] MEM threshold exceeded (12.4% > 10%)
-[2026-12-10 15:24:02] PID:4678 CPU:3.5% MEM:12.4% DISK_USED:16%
-[2026-12-10 15:25:02] [WARNING] MEM threshold exceeded (12.3% > 10%)
-[2026-12-10 15:25:02] PID:4678 CPU:1.5% MEM:12.3% DISK_USED:16%
-[2026-12-10 15:26:02] [WARNING] MEM threshold exceeded (11.1% > 10%)
-[2026-12-10 15:26:02] PID:4678 CPU:3.2% MEM:11.1% DISK_USED:16%
-최근 30줄 중 정상 형식 줄: 16
+[2026-12-14 21:54:49] [WARNING] MEM threshold exceeded (14.7% > 10%)
+[2026-12-14 21:54:49] PID:7831 CPU:5.2% MEM:14.7% DISK_USED:17%
+[2026-12-14 22:10:01] [WARNING] MEM threshold exceeded (14.1% > 10%)
+[2026-12-14 22:10:01] PID:7831 CPU:0.0% MEM:14.1% DISK_USED:17%
+[2026-12-14 22:26:01] [WARNING] MEM threshold exceeded (12.2% > 10%)
+[2026-12-14 22:26:01] PID:7831 CPU:0.9% MEM:12.2% DISK_USED:17%
+[2026-12-14 22:39:22] [WARNING] MEM threshold exceeded (11.3% > 10%)
+[2026-12-14 22:39:22] PID:7831 CPU:6.0% MEM:11.3% DISK_USED:17%
+[2026-12-14 22:46:11] [WARNING] MEM threshold exceeded (12.7% > 10%)
+[2026-12-14 22:46:11] PID:7831 CPU:1.0% MEM:12.7% DISK_USED:17%
+[2026-12-14 22:47:02] [WARNING] MEM threshold exceeded (13.2% > 10%)
+[2026-12-14 22:47:02] PID:7831 CPU:1.5% MEM:13.2% DISK_USED:17%
+최근 30줄 중 정상 형식 줄: 15
 [PASS] 6-6 정상 줄이 명세 형식([시각] PID CPU MEM DISK_USED)으로 누적
-현재 크기 156836B, monitor.log 관련 파일 1개
+현재 크기 515659B, monitor.log 관련 파일 1개
 [PASS] 6-7 현재 10MB 이하·파일 10개 이하(회전 동작 자체는 12-07 시험 기록)
 [PASS] 6-8 agent-admin(cron)·agent-dev(수동)는 로그에 쓰기 가능, agent-test는 불가
 == 결과: PASS 3 / FAIL 0 ==

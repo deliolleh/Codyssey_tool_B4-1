@@ -1,4 +1,4 @@
-== 6. monitor.sh 실행 (2026-12-10 15:26:19, agent) ==
+== 6. monitor.sh 실행 (2026-12-14 22:47:34, agent) ==
 $ sudo ls -l /opt/agent-app/bin/monitor.sh
 -rwxr-x--- 1 agent-dev agent-core 6363 Dec  7 11:56 /opt/agent-app/bin/monitor.sh
 [PASS] 6-1 agent-dev:agent-core 750
@@ -12,17 +12,18 @@ $ sudo -u agent-admin /opt/agent-app/bin/monitor.sh
 ====== SYSTEM MONITOR RESULT ======
 
 [HEALTH CHECK]
-Checking process 'agent-app-linux'... [OK] (PID: 4678)
+Checking process 'agent-app-linux'... [OK] (PID: 7831)
 Checking port 15034... [OK]
 
 [STATUS CHECK]
 Checking firewall (UFW)... [OK] (active)
 
 [RESOURCE MONITORING]
-CPU Usage : 14.6%
-MEM Usage : 9.9%
-DISK Used : 16%
+CPU Usage : 8.4%
+MEM Usage : 11.4%
+DISK Used : 17%
 
+[WARNING] MEM threshold exceeded (11.4% > 10%)
 
 [INFO] Log appended: /var/log/agent-app/monitor.log
 (exit 0)
