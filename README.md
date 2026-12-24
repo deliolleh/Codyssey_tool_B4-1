@@ -233,6 +233,28 @@ sudo bash -n /opt/agent-app/bin/monitor.sh    # 문법 검사
 | Resource | CPU(`/proc/stat` 1초 간격 두 번), MEM((MemTotal−MemAvailable)/MemTotal), DISK(`df -P /`) | 임계값(CPU>20, MEM>10, DISK>80) 초과 시 `[WARNING]` |
 | Log | `monitor.log`에 정상 줄 1줄 추가, `[ERROR]`·`[WARNING]` 줄도 같은 파일에 기록 | 10MB를 넘으면 회전(`monitor.log` + `.1`~`.9`, 최대 10개) |
 
+Health Check가 실패하면 그 자리에서 `[ERROR]`를 남기고 **exit 1로 종료**합니다. 프로세스와 포트를 따로 검사해서, 어느 쪽이 문제인지 오류 문장이 다릅니다([`bin/monitor.sh`](bin/monitor.sh) 90~103줄 발췌, 주석은 설명용으로 덧붙임).
+
+```bash
+app_pids=$(pgrep -x "$APP_NAME" | tr '\n' ' ')
+if [ -z "$app_pids" ]; then                     # ① 앱 프로세스 없음
+    echo "Checking process '$APP_NAME'... [FAIL]"
+    event ERROR "process '$APP_NAME' is not running"
+    exit 1                                      # 여기서 종료
+fi
+
+listen=$(ss -tlnH "sport = :$AGENT_PORT")
+if [[ "$listen" != *LISTEN* ]]; then            # ② 포트가 안 열림
+    echo "Checking port $AGENT_PORT... [FAIL]"
+    event ERROR "port $AGENT_PORT is not in LISTEN state"
+    exit 1
+fi
+```
+
+`event`는 같은 줄을 화면과 monitor.log에 함께 남기는 함수입니다. exit 1로 끝나면 그 뒤의 방화벽·자원 측정과 정상 줄 기록은 실행되지 않습니다.
+
+반면 방화벽 상태를 알 수 없거나 자원이 기준을 넘으면 `[WARNING]`만 남기고 계속합니다. 앱이 죽으면 측정할 의미가 없지만, 방화벽·자원 문제는 서비스가 돌고 있는 상태라 기록을 이어 가는 편이 원인 추적에 낫기 때문입니다. exit 1은 이 스크립트를 부른 쪽(사람, cron, 다른 도구)에게 "실패"를 알리는 신호입니다. 실제로 이렇게 멈추는지는 아래 "경고와 실패 동작" 시험 표에서 확인했습니다.
+
 | 선택 | 이유 |
 |---|---|
 | 경고·오류도 monitor.log에 기록 | 장애가 난 시각이 로그에 남음. 통계를 낼 때는 정상 줄 형식만 걸러 읽으면 됨 |
@@ -257,28 +279,6 @@ sudo bash -n /opt/agent-app/bin/monitor.sh    # 문법 검사
 monitor.log 누적 기록(⑦):
 
 ![6-log](docs/evidence/6-log.png)
-
-Health Check가 실패하면 그 자리에서 `[ERROR]`를 남기고 **exit 1로 종료**합니다. 프로세스와 포트를 따로 검사해서, 어느 쪽이 문제인지 오류 문장이 다릅니다([`bin/monitor.sh`](bin/monitor.sh) 90~103줄 발췌, 주석은 설명용으로 덧붙임).
-
-```bash
-app_pids=$(pgrep -x "$APP_NAME" | tr '\n' ' ')
-if [ -z "$app_pids" ]; then                     # ① 앱 프로세스 없음
-    echo "Checking process '$APP_NAME'... [FAIL]"
-    event ERROR "process '$APP_NAME' is not running"
-    exit 1                                      # 여기서 종료
-fi
-
-listen=$(ss -tlnH "sport = :$AGENT_PORT")
-if [[ "$listen" != *LISTEN* ]]; then            # ② 포트가 안 열림
-    echo "Checking port $AGENT_PORT... [FAIL]"
-    event ERROR "port $AGENT_PORT is not in LISTEN state"
-    exit 1
-fi
-```
-
-`event`는 같은 줄을 화면과 monitor.log에 함께 남기는 함수입니다. exit 1로 끝나면 그 뒤의 방화벽·자원 측정과 정상 줄 기록은 실행되지 않습니다.
-
-반면 방화벽 상태를 알 수 없거나 자원이 기준을 넘으면 `[WARNING]`만 남기고 계속합니다. 앱이 죽으면 측정할 의미가 없지만, 방화벽·자원 문제는 서비스가 돌고 있는 상태라 기록을 이어 가는 편이 원인 추적에 낫기 때문입니다. exit 1은 이 스크립트를 부른 쪽(사람, cron, 다른 도구)에게 "실패"를 알리는 신호입니다.
 
 경고와 실패 동작은 상태를 일부러 바꿔서 시험했습니다(2026-12-07).
 
