@@ -3,6 +3,8 @@
 # 사용: ./demo.sh             (단계마다 Enter 대기)
 #       ./demo.sh --auto      (대기 없이 끝까지 — 리허설·점검용)
 #       ./demo.sh --no-sync   (브라우저의 docs/발표.html 장면을 함께 넘기지 않음)
+#       ./demo.sh --from N    (N번 단계부터 시작. [0] 사전 조건 점검은 항상 실행)
+# 진행 중: Enter 실행·다음, s 이번 단계 건너뛰기, q 시연 끝내기 (Ctrl+C도 가능)
 # 함께 넘기기: Chrome 또는 Safari에 docs/발표.html이 열려 있으면, 단계마다 그 탭의 장면(#번호)도 바꾼다.
 #   실행 결과는 docs/.live/live.js(git 제외)에 남기고, 발표 화면이 그것을 읽어 터미널과 같은 값으로 그린다.
 #              처음 한 번 macOS가 "터미널이 브라우저를 제어" 허용을 물을 수 있다(리허설 때 허용). 실패해도 시연은 계속된다.
@@ -11,9 +13,19 @@
 cd "$(dirname "$0")" || exit 1
 VM_HOST=192.168.252.2
 KEY="$HOME/.ssh/b4-1_agent"
-SSH=(ssh -i "$KEY" -o IdentitiesOnly=yes -o ConnectTimeout=5 -p 20022 "ubuntu@$VM_HOST")
+SSH=(ssh -n -i "$KEY" -o IdentitiesOnly=yes -o ConnectTimeout=5 -p 20022 "ubuntu@$VM_HOST")   # -n: 키보드 입력을 원격으로 가로채지 않음
 AUTO=0; SYNC=1
-for a in "$@"; do case $a in --auto) AUTO=1 ;; --no-sync) SYNC=0 ;; esac; done
+FROM=0
+while [ $# -gt 0 ]; do
+    case $1 in
+        --auto) AUTO=1 ;;
+        --no-sync) SYNC=0 ;;
+        --from) FROM=${2:-0}; shift ;;
+        --from=*) FROM=${1#--from=} ;;
+    esac
+    shift
+done
+case $FROM in ''|*[!0-9]*) echo "--from 뒤에는 단계 번호(숫자)를 적는다. 예: ./demo.sh --from 3"; exit 1 ;; esac
 B=$'\e[1m'; D=$'\e[2m'; G=$'\e[32m'; Y=$'\e[33m'; R=$'\e[31m'; N=$'\e[0m'
 n=0
 
@@ -74,17 +86,23 @@ live_put() {   # live_put <장면> <출력 파일>
     scene_sync "$1~$(date +%s)"
 }
 
-pause() { [ $AUTO -eq 1 ] && return; read -r -p "${D}  (Enter: 실행)${N}" _; }
-next()  { [ $AUTO -eq 1 ] && { echo; return; }; echo; read -r -p "${D}  (Enter: 다음 단계)${N}" _; clear; }
+quit()  { echo; [ -n "$SYNC_PID" ] && wait "$SYNC_PID" 2>/dev/null; echo "${B}== 시연을 여기서 끝냅니다 ==${N}"; exit 0; }
+trap 'echo; echo "${B}== 시연 중단(Ctrl+C) ==${N}"; exit 130' INT
+# pause: 실행 전 대기. s를 누르면 1을 돌려주어 그 단계를 건너뛴다
+pause() { [ $AUTO -eq 1 ] && return 0; local a; read -r -p "${D}  (Enter: 실행 · s: 건너뛰기 · q: 끝내기)${N} " a || quit
+          case $a in q|Q) quit ;; s|S) echo "${D}  (건너뜀)${N}"; return 1 ;; esac; return 0; }
+next()  { [ $AUTO -eq 1 ] && { echo; return; }; echo; local a; read -r -p "${D}  (Enter: 다음 단계 · q: 끝내기)${N} " a || quit
+          case $a in q|Q) quit ;; esac; clear; }
 
 # step <제목> <확인 포인트> <대체 증거 섹션> <VM 명령>
 step() {
     local title=$1 point=$2 evid=$3 cmd=$4
-    n=$((n+1)); scene_sync "$n"
+    n=$((n+1)); [ "$n" -lt "$FROM" ] && return 0   # --from: 앞 단계는 조용히 넘김
+    scene_sync "$n"
     echo "${B}[$n] $title${N}"
     echo "${Y}  확인 포인트: $point${N}"
     echo "${D}  \$ $cmd${N}"
-    pause
+    pause || { next; return 0; }
     local out; out=$(mktemp)
     "${SSH[@]}" "$cmd" 2>&1 | tee "$out"
     if [ "${PIPESTATUS[0]}" -eq 255 ]; then   # 255 = SSH 연결 실패(원격 명령의 실패는 시연 내용일 수 있으므로 대체하지 않음)
@@ -100,13 +118,14 @@ step() {
 # step_mac <제목> <확인 포인트> <맥 명령> — 외부(맥)에서 보는 단계
 step_mac() {
     local title=$1 point=$2 cmd=$3
-    n=$((n+1)); scene_sync "$n"
+    n=$((n+1)); [ "$n" -lt "$FROM" ] && return 0
+    scene_sync "$n"
     echo "${B}[$n] $title${N}"
     echo "${Y}  확인 포인트: $point${N}"
     echo "${D}  [Mac] \$ $cmd${N}"
-    pause
+    pause || { next; return 0; }
     local out; out=$(mktemp)
-    bash -c "$cmd" 2>&1 | tee "$out"
+    bash -c "$cmd" </dev/null 2>&1 | tee "$out"
     live_put "$n" "$out"; rm -f "$out"
     next
 }
@@ -119,7 +138,7 @@ echo "${B}== B4-1 시연: 컴퓨터가 알아서 자기 상태를 점검하게 �
 echo
 echo "${B}[0] 사전 조건 점검${N}"
 ok=1
-if nc -z -G 3 "$VM_HOST" 20022 2>/dev/null; then echo "${G}  ✔ VM SSH(20022) 접속 가능${N}"
+if nc -z -G 3 "$VM_HOST" 20022 </dev/null 2>/dev/null; then echo "${G}  ✔ VM SSH(20022) 접속 가능${N}"
 else echo "${R}  ✘ VM에 접속 불가 → 'multipass start agent' 실행(약 3분 뒤 시간 초과 메시지는 무시) 후 다시 시작${N}"; ok=0; fi
 if [ $ok -eq 1 ]; then
     if "${SSH[@]}" 'pgrep -x agent-app-linux >/dev/null && ss -tlnH "sport = :15034" | grep -q .'; then
@@ -174,11 +193,13 @@ step "cron: agent-admin이 매분 실행" \
      "echo '--- 등록한 crontab:'; sudo crontab -l -u agent-admin | grep -v '^#'; echo '--- cron 실행 기록:'; sudo journalctl -u cron -n 30 --no-pager | grep CMD | tail -n 3 | cut -c1-80; echo '--- monitor.log:'; sudo tail -n 4 /var/log/agent-app/monitor.log"
 
 # @scene 10 | 1분 뒤 로그 증가 확인 | 다음 분의 cron 실행으로 monitor.log 줄 수가 늘어남 | wc -l < /var/log/agent-app/monitor.log; (다음 분까지 대기); wc -l < /var/log/agent-app/monitor.log; tail -n 2 /var/log/agent-app/monitor.log
-n=$((n+1)); scene_sync "$n"
+n=$((n+1))
+if [ "$n" -ge "$FROM" ]; then
+scene_sync "$n"
 echo "${B}[$n] 1분 뒤 로그 증가 확인${N}"
 echo "${Y}  확인 포인트: 다음 분의 cron 실행으로 monitor.log 줄 수가 늘어남${N}"
 if [ $AUTO -eq 1 ]; then echo "${D}  (--auto: 대기 생략)${N}"
-else
+elif pause; then
     before=$("${SSH[@]}" 'sudo wc -l < /var/log/agent-app/monitor.log')
     echo "  지금 줄 수: $before — 다음 분 cron 실행을 기다립니다..."
     wait_s=$(( 65 - 10#$(date +%S) ))
@@ -190,6 +211,7 @@ else
     live_put "$n" "$st"; rm -f "$st"
 fi
 next
+fi
 
 step_mac "검증: 수용 기준 자동 검사" \
      "섹션 0~7의 수용 기준을 실제 상태로 다시 확인 — 전부 PASS여야 한다" \

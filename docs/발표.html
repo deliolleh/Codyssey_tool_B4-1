@@ -222,7 +222,7 @@ function loadLive(cb) {
 }
 const dec = b => { try { return new TextDecoder().decode(Uint8Array.from(atob(b), c => c.charCodeAt(0))); } catch (e) { return ''; } };
 function live(k) { const L = (window.LIVE || {})[k]; return L ? { at: L.at, out: dec(L.b64), lines: dec(L.b64).split('\n') } : null; }
-const RECORDED = '기록값 · 12-10 수집';
+const RECORDED = '기록값 · 시연 전 저장본';   // 터미널에서 실행하기 전에는 저장된 결과로 그린다(날짜는 장면마다 출처가 달라 적지 않음)
 // 표시: 10분 이내면 "터미널 결과 반영 · 시각", 그보다 오래되면 "지난 시연 결과 · 날짜 시각"
 function liveBadge(L) {
   const m = L.at.match(/(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)/); if (!m) return `<span class="livebadge">${esc(L.at)}</span>`;
@@ -299,7 +299,9 @@ V[0] = { html: () => `<div class="col">${['VM 접속 (20022)', '앱 실행 · 15
     [0, 1].forEach(i => at(400 + i * 700, () => { const good = ok ? ok[i] : null;
       $('#c' + i).classList.add(good === false ? 'err' : good ? 'ok' : 'dim'); $('#c' + i + ' .r').textContent = good === false ? '✖ 준비 안 됨' : good ? '✔ 준비됨' : '터미널에서 확인 중…'; })); } };
 
-V[1] = { html: () => `<div>${[DATA.ev.os[0], DATA.ev.os[1] + ' (arm64)', '제공 앱: arm64 빌드', 'multipass VM · 맥 안에서 실행'].map((t, i) => `<span class="chip ${i < 2 ? 'acc' : ''}" id="ch${i}">${esc(t)}</span>`).join('')}</div>`,
+V[1] = { html: () => { const lab = t => `<small style="font-size:11px;color:var(--muted);margin-right:6px">${t}</small>`;
+    return `<div><span class="chip acc" id="ch0">${lab('OS')}${esc(DATA.ev.os[0])}</span><span class="chip acc" id="ch3">${lab('실행')}multipass VM · Mac 안</span></div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="chip acc" id="ch1">${lab('VM의 CPU')}${esc(DATA.ev.os[1])} (= arm64)</span><span class="arrow">→</span><span class="chip" id="ch2">${lab('그래서')}제공 앱도 arm64 빌드를 사용</span></div>`; },
   play: () => [0, 1, 2, 3].forEach(i => at(200 + i * 300, () => $('#ch' + i).classList.add('show'))) };
 
 V[2] = { html: () => `
