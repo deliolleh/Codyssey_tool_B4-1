@@ -98,6 +98,7 @@ code { font-family:var(--mono); font-size:.92em; background:var(--code); border-
 .badge { display:inline-block; font:700 12px var(--mono); border-radius:6px; padding:2px 7px; }
 .badge.ok { background:var(--ok); color:var(--bg); } .badge.err { background:var(--err); color:var(--bg); } .badge.warn { background:var(--warn); color:var(--bg); }
 .fade { opacity:0; transition:opacity .35s, transform .35s; transform:translateY(6px); } .fade.show { opacity:1; transform:none; }
+.still *, .still *::before, .still *::after { transition:none !important; animation:none !important; }   /* 조용히 다시 그릴 때 전환 효과 끔 */
 table.cmp { width:100%; border-collapse:collapse; font:13px var(--mono); }
 table.cmp th, table.cmp td { text-align:left; padding:5px 6px; border-bottom:1px solid var(--line); word-break:break-all; }
 table.cmp th { color:var(--muted); font-weight:600; }
@@ -209,7 +210,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let timers = [];
-const at = (ms, fn) => timers.push(setTimeout(fn, reduce ? 0 : ms));
+let quiet = false;   // 같은 장면에 실행 결과만 들어올 때: 애니메이션 없이 끝난 상태로 바로 그린다
+const at = (ms, fn) => quiet ? fn() : timers.push(setTimeout(fn, reduce ? 0 : ms));
 const CFG_OF = { 1: '0', 2: '1', 3: '2', 5: '3', 6: '4', 7: '5', 8: '6', 9: '7' };   // 장면 → README 섹션(설정한 것)
 const SECTION = ['0 · 실습 환경','0 · 실습 환경','1 · SSH','2 · 방화벽','1 · 2 · 밖에서 확인','3 · 계정 · 그룹','4 · 폴더 권한','5 · 앱 실행 환경','6 · monitor.sh','7 · 자동 실행 (cron)','7 · 자동 실행 (cron)','검증'];
 
@@ -493,18 +495,26 @@ function render() {
       if (c.startsWith('(')) return `<span class="p">${esc(c)}</span>`;   // (다음 분까지 대기) 같은 설명 줄은 명령이 아니다
       return `<span class="p">${mac ? '[Mac] ' : ''}$ </span>${esc(mac ? c.slice(6) : c)}`; }).join('\n')}</pre></div>
     <div class="point"><h2>확인 포인트</h2><p>${esc(sc.point)}</p></div>` : '';
+  const keepTab = quiet ? (document.querySelector('.side') || {}).dataset?.tab : null, keepScroll = quiet ? $('#scene').scrollTop : 0;
+  $('#scene').classList.toggle('still', quiet);   // 장면이 바뀌는 렌더에서는 항상 전환 효과를 되살린다
   $('#scene').innerHTML = `<div class="inner ${tail ? 'two' : ''} ${['intro', 'v2'].includes(k) ? 'fill' : ''}"><div class="head">${head}</div><div class="vis">${V[k].html()}</div>${tail ? `<div class="side ${cf ? 'tabbed' : ''}" data-tab="run">${tail}</div>` : ''}</div>`;
   document.querySelectorAll('.ctabs button').forEach(b => b.onclick = () => { const s = b.closest('.side'); s.dataset.tab = b.dataset.t;
     s.querySelectorAll('.ctabs button').forEach(x => x.classList.toggle('on', x === b)); });
-  $('#scene').scrollTop = 0;
+  if (keepTab) { const sd = document.querySelector('.side'); if (sd) { sd.dataset.tab = keepTab; sd.querySelectorAll('.ctabs button').forEach(x => x.classList.toggle('on', x.dataset.t === keepTab)); } }
   V[k].play();
+  $('#scene').scrollTop = keepScroll;
+  if (quiet) setTimeout(() => $('#scene').classList.remove('still'), 50);
+  rendered = true;
   $('#label').textContent = k === 'intro' ? '전체 그림' : /^v\d$/.test(k) ? `검증 ${k.slice(1)}` : `[${k}]`;
   $('#dots').innerHTML = KEYS.map((_, i) => `<i class="${i === cur ? 'on' : ''}" data-i="${i}" title="${KEYS[i]}"></i>`).join('');
   document.querySelectorAll('#dots i').forEach(d => d.onclick = () => go(+d.dataset.i));
   $('#prev').disabled = cur === 0; $('#next').disabled = cur === KEYS.length - 1;
 }
+let rendered = false;
 function go(i, fromHash) { cur = Math.max(0, Math.min(KEYS.length - 1, i)); if (!fromHash) history.replaceState(null, '', cur ? '#' + KEYS[cur] : location.pathname); render(); }
-function fromHash() { const h = decodeURIComponent(location.hash.slice(1)).split('~')[0]; const i = KEYS.indexOf(h || 'intro'); loadLive(() => go(i < 0 ? 0 : i, true)); }
+function fromHash() { const h = decodeURIComponent(location.hash.slice(1)).split('~')[0]; const i = Math.max(0, KEYS.indexOf(h || 'intro'));
+  // 같은 장면에 실행 결과만 새로 들어온 경우(demo.sh가 #번호~토큰을 보냄)는 애니메이션 없이 값만 바꾼다
+  loadLive(() => { if (rendered && i === cur) { quiet = true; try { render(); } finally { quiet = false; } } else go(i, true); }); }
 addEventListener('hashchange', fromHash);       // demo.sh가 #번호(~토큰)를 바꾸면 실행 결과를 다시 읽고 장면을 그린다
 $('#prev').onclick = () => go(cur - 1); $('#next').onclick = () => go(cur + 1); $('#replay').onclick = () => render();
 document.addEventListener('keydown', e => {
