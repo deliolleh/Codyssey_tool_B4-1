@@ -1,4 +1,4 @@
-== 1. SSH (20022, root 원격 차단) (2026-12-22 13:51:47, agent) ==
+== 1. SSH (20022, root 원격 차단) (2026-12-24 17:53:23, agent) ==
 $ sudo ss -tlnp | grep sshd
 LISTEN 0      128          0.0.0.0:20022      0.0.0.0:*    users:(("sshd",pid=758,fd=3))            
 LISTEN 0      128             [::]:20022         [::]:*    users:(("sshd",pid=758,fd=4))            

@@ -1,5 +1,5 @@
 #!/bin/bash
-# 증거 스크린샷(결정 0-3②) — 맥 Terminal 창에서 ./check.sh <섹션>을 실행하고 그 창만 캡처한다.
+# 증거 스크린샷 — 맥 Terminal 창에서 ./check.sh <섹션>을 실행하고 그 창만 캡처한다.
 # 사용: check/capture.sh [섹션 ...]   (기본: 전체)
 # 결과: evidence/<섹션>.png (+ check.sh가 같은 실행에서 남긴 evidence/<섹션>.txt)
 # 필요: 이 스크립트를 실행하는 앱에 '화면 및 시스템 오디오 녹음' 권한

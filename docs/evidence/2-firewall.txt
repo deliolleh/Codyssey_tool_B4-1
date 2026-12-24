@@ -1,4 +1,4 @@
-== 2. 방화벽 (UFW) (2026-12-22 13:51:51, agent) ==
+== 2. 방화벽 (UFW) (2026-12-24 17:53:28, agent) ==
 $ sudo ufw status verbose
 Status: active
 Logging: on (low)
@@ -20,7 +20,7 @@ ENABLED=yes
 enabled
 [PASS] 2-4 재부팅 후에도 활성(ENABLED=yes + ufw 서비스 enabled)
 == 결과: PASS 4 / FAIL 0 ==
-== 2-mac. 외부(맥)에서 본 포트 (2026-12-22 13:51:52) ==
+== 2-mac. 외부(맥)에서 본 포트 (2026-12-24 17:53:28) ==
 $ nc -z 192.168.252.2 20022 → 열림
 [PASS] 2-5 20022 외부 접속 가능
 $ nc -z 192.168.252.2 22 → 닫힘/차단

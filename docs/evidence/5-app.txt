@@ -1,18 +1,18 @@
-== 5. 앱 실행 환경 (2026-12-22 13:52:09, agent) ==
+== 5. 앱 실행 환경 (2026-12-24 17:53:46, agent) ==
 $ sudo -iu agent-admin env | grep ^AGENT_ | sort
 AGENT_HOME=/opt/agent-app
 AGENT_KEY_PATH=/opt/agent-app/api_keys
 AGENT_LOG_DIR=/var/log/agent-app
 AGENT_PORT=15034
 AGENT_UPLOAD_DIR=/opt/agent-app/upload_files
-[PASS] 5-1 새 로그인 셸에 AGENT_* 5개가 기대값으로 설정(KEY_PATH는 결정 5-5: 앱 요구에 맞춘 폴더 경로)
-[PASS] 5-2 agent-core가 아닌 계정(agent-test)에는 적용 안 됨(결정 5-1)
+[PASS] 5-1 새 로그인 셸에 AGENT_* 5개가 기대값으로 설정(KEY_PATH는 앱이 Boot에서 요구한 폴더 경로, README 5절)
+[PASS] 5-2 agent-core가 아닌 계정(agent-test)에는 적용 안 됨(env 파일을 읽을 수 있는 계정에만 적용)
 $ sudo cat -A /opt/agent-app/api_keys/t_secret.key
 agent_api_key_test$
 [PASS] 5-3 키 파일 내용 정확히 1줄
 $ ps -o user=,pid=,ni=,cmd= -C agent-app-linux
-agent-a+    1419   0 /opt/agent-app/app/agent-app-linux-arm64
-agent-a+    1426  10 /opt/agent-app/app/agent-app-linux-arm64
+agent-a+    1556   0 /opt/agent-app/app/agent-app-linux-arm64
+agent-a+    1565  10 /opt/agent-app/app/agent-app-linux-arm64
 [PASS] 5-4 앱이 root가 아닌 계정(agent-admin)으로 실행
 $ sudo grep -E '\[[1-5]/5\]|READY' /var/log/agent-app/boot.log   # 앱 시작 시 처음 40줄 기록
 [1/5] Checking User Account               [OK]
