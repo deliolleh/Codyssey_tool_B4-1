@@ -303,8 +303,9 @@ V[0] = { html: () => `<div class="col">${['VM 접속 (20022)', '앱 실행 · 15
       $('#c' + i).classList.add(good === false ? 'err' : good ? 'ok' : 'dim'); $('#c' + i + ' .r').textContent = good === false ? '✖ 준비 안 됨' : good ? '✔ 준비됨' : '터미널에서 확인 중…'; })); } };
 
 V[1] = { html: () => { const lab = t => `<small style="font-size:11px;color:var(--muted);margin-right:6px">${t}</small>`;
-    return `<div><span class="chip acc" id="ch0">${lab('OS')}${esc(DATA.ev.os[0])}</span><span class="chip acc" id="ch3">${lab('실행')}multipass VM · Mac 안</span></div>
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="chip acc" id="ch1">${lab('VM의 CPU')}${esc(DATA.ev.os[1])} (= arm64)</span><span class="arrow">→</span><span class="chip" id="ch2">${lab('그래서')}제공 앱도 arm64 빌드를 사용</span></div>`; },
+    // 등장 순서 = 읽는 순서(왼쪽→오른쪽, 위→아래): ch0 ch1 / ch2 → ch3
+    return `<div><span class="chip acc" id="ch0">${lab('OS')}${esc(DATA.ev.os[0])}</span><span class="chip acc" id="ch1">${lab('실행')}multipass VM · Mac 안</span></div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="chip acc" id="ch2">${lab('VM의 CPU')}${esc(DATA.ev.os[1])} (= arm64)</span><span class="arrow">→</span><span class="chip" id="ch3">${lab('그래서')}제공 앱도 arm64 빌드를 사용</span></div>`; },
   play: () => [0, 1, 2, 3].forEach(i => at(200 + i * 300, () => $('#ch' + i).classList.add('show'))) };
 
 V[2] = { html: () => `
@@ -361,7 +362,7 @@ V[5] = { html: () => { const U = ['agent-admin', 'agent-dev', 'agent-test'], G =
   play: () => { const L = document.querySelectorAll('#scene .link');
     L.forEach((p, k) => at(300 + k * 260, () => { if (p.classList.contains('no')) { p.style.opacity = 1; return; }
       if (reduce) { p.style.strokeDashoffset = 0; return; } p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 450, fill: 'forwards' }); }));
-    at(300 + L.length * 260, () => $('#notcore').classList.add('show')); at(500 + L.length * 260, () => $('#sudo').classList.add('show')); } };
+    at(300 + L.length * 260, () => $('#sudo').classList.add('show')); at(500 + L.length * 260, () => $('#notcore').classList.add('show')); } };   // 위(sudo) → 아래(notcore)
 
 function track(id, user, path, act) {
   const st = permSteps(user, path, act), deny = st.findIndex(s => !s.ok), short = p => p === '/' ? '/' : p.split('/').pop();
