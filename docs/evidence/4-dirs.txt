@@ -1,4 +1,4 @@
-== 4. 디렉토리·권한 (2026-12-24 17:53:41, agent) ==
+== 4. 디렉토리·권한 (2026-12-24 18:46:42, agent) ==
 $ sudo ls -ld /opt/agent-app /opt/agent-app/upload_files /opt/agent-app/api_keys /var/log/agent-app
 drwxr-x---  6 root agent-common 4096 Dec  5 14:47 /opt/agent-app
 drwxrws---+ 2 root agent-core   4096 Dec  5 14:47 /opt/agent-app/api_keys
@@ -48,9 +48,22 @@ default:group:agent-core:rwx
 default:mask::rwx
 default:other::---
 [PASS] 4-1 세 디렉토리 모두 '기타' 권한 없음 (---)
+$ sudo -u <계정> test -r|-w|-x <경로>   # 계정마다 실제로 읽기·쓰기·통과를 시도
+  agent-test 쓰기(-w) /opt/agent-app/upload_files → 가능
+  agent-dev 쓰기(-w) /opt/agent-app/upload_files → 가능
 [PASS] 4-2 upload_files: agent-common(test·dev) 쓰기 가능
+  agent-admin 쓰기(-w) /opt/agent-app/api_keys → 가능
+  agent-dev 쓰기(-w) /opt/agent-app/api_keys → 가능
+  agent-test 통과(-x) /opt/agent-app/api_keys → 불가
+  agent-test 읽기(-r) /opt/agent-app/api_keys → 불가
 [PASS] 4-3 api_keys: core만 접근, agent-test는 진입·목록 거부
+  agent-admin 쓰기(-w) /var/log/agent-app → 가능
+  agent-dev 쓰기(-w) /var/log/agent-app → 가능
+  agent-test 읽기(-r) /var/log/agent-app → 불가
+  agent-test 쓰기(-w) /var/log/agent-app → 불가
 [PASS] 4-4 /var/log/agent-app: core만 읽기·쓰기
+  agent-test 통과(-x) /opt/agent-app → 가능
+  agent-dev 통과(-x) /opt/agent-app → 가능
 [PASS] 4-5 각 계정이 $AGENT_HOME 경로를 통과(x)
 [PASS] 4-6 새 파일도 정책을 따름(setgid + 기본 ACL)
 == 결과: PASS 6 / FAIL 0 ==

@@ -1,8 +1,10 @@
-== 1. SSH (20022, root 원격 차단) (2026-12-24 17:53:23, agent) ==
+== 1. SSH (20022, root 원격 차단) (2026-12-24 18:44:56, agent) ==
 $ sudo ss -tlnp | grep sshd
 LISTEN 0      128          0.0.0.0:20022      0.0.0.0:*    users:(("sshd",pid=758,fd=3))            
 LISTEN 0      128             [::]:20022         [::]:*    users:(("sshd",pid=758,fd=4))            
 [PASS] 1-1 sshd가 20022에서 LISTEN
+$ sudo ss -tlnH 'sport = :22'
+(출력 없음 = 22에서 듣는 프로그램 없음)
 [PASS] 1-2 22에서는 LISTEN 안 함
 $ sudo sshd -T | grep -Ei '^(port|permitrootlogin) '
 port 20022

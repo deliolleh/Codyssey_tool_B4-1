@@ -31,6 +31,7 @@ normal=$(echo "$recent" | grep -E "$re")
 # 판정: cron이 monitor.sh를 실행한 각 시각 직후 10초 안에 정상 줄이 생겼는가.
 #       수동 실행(시연·검사 중 monitor.sh 직접 실행)으로 생긴 줄은 시각이 달라 판정에 섞이지 않는다.
 #       방금(15초 안) 실행된 것은 아직 기록 중일 수 있어 제외한다.
+echo "  판정: cron 실행 시각마다, 그 시각부터 10초 안에 생긴 정상 줄을 센다(1개 이상이면 통과)"
 now=$(date +%s); ok=0; k=0; used=0
 while read -r iso _; do
     [ -z "$iso" ] && continue

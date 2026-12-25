@@ -1,4 +1,4 @@
-== 7. cron (2026-12-24 17:53:55, agent) ==
+== 7. cron (2026-12-24 18:45:28, agent) ==
 $ sudo crontab -l -u agent-admin
 # monitor.sh 매분 실행 (B4-1). 화면 출력은 버리고, 오류(stderr)만 cron-error.log에 남긴다.
 * * * * * /opt/agent-app/bin/monitor.sh >/dev/null 2>>/var/log/agent-app/cron-error.log
@@ -10,20 +10,21 @@ no crontab for root
 $ systemctl is-active cron
 active
 [PASS] 7-3 cron 데몬 동작 중
-$ sudo journalctl -u cron --since "2026-12-24 17:50:55" -o short-iso | grep '(agent-admin) CMD (/opt/agent-app/bin/monitor.sh'
-2026-12-24T17:51:01+0900 agent CRON[18358]: (agent-admin) CMD (/opt/agent-app/bin/monitor.sh >/dev/n
-2026-12-24T17:52:01+0900 agent CRON[18400]: (agent-admin) CMD (/opt/agent-app/bin/monitor.sh >/dev/n
-2026-12-24T17:53:01+0900 agent CRON[18440]: (agent-admin) CMD (/opt/agent-app/bin/monitor.sh >/dev/n
-$ sudo awk '$0 >= "[2026-12-24 17:50:55"' /var/log/agent-app/monitor.log   (기준 시각 이후 로그 줄)
-[2026-12-24 17:51:03] [WARNING] MEM threshold exceeded (13.3% > 10%)
-[2026-12-24 17:51:03] PID:1565 CPU:1.9% MEM:13.3% DISK_USED:18%
-[2026-12-24 17:52:02] [WARNING] MEM threshold exceeded (11.9% > 10%)
-[2026-12-24 17:52:02] PID:1565 CPU:0.9% MEM:11.9% DISK_USED:18%
-[2026-12-24 17:53:02] [WARNING] MEM threshold exceeded (12.0% > 10%)
-[2026-12-24 17:53:02] PID:1565 CPU:0.0% MEM:12.0% DISK_USED:18%
-  17:51:01 cron 실행 → 10초 안의 정상 줄 1개
-  17:52:01 cron 실행 → 10초 안의 정상 줄 1개
-  17:53:01 cron 실행 → 10초 안의 정상 줄 1개
+$ sudo journalctl -u cron --since "2026-12-24 18:42:28" -o short-iso | grep '(agent-admin) CMD (/opt/agent-app/bin/monitor.sh'
+2026-12-24T18:43:01+0900 agent CRON[21809]: (agent-admin) CMD (/opt/agent-app/bin/monitor.sh >/dev/n
+2026-12-24T18:44:01+0900 agent CRON[21849]: (agent-admin) CMD (/opt/agent-app/bin/monitor.sh >/dev/n
+2026-12-24T18:45:01+0900 agent CRON[22757]: (agent-admin) CMD (/opt/agent-app/bin/monitor.sh >/dev/n
+$ sudo awk '$0 >= "[2026-12-24 18:42:28"' /var/log/agent-app/monitor.log   (기준 시각 이후 로그 줄)
+[2026-12-24 18:43:02] [WARNING] MEM threshold exceeded (11.4% > 10%)
+[2026-12-24 18:43:02] PID:1565 CPU:1.4% MEM:11.4% DISK_USED:18%
+[2026-12-24 18:44:02] [WARNING] MEM threshold exceeded (14.6% > 10%)
+[2026-12-24 18:44:02] PID:1565 CPU:2.0% MEM:14.6% DISK_USED:18%
+[2026-12-24 18:45:02] [WARNING] MEM threshold exceeded (10.3% > 10%)
+[2026-12-24 18:45:02] PID:1565 CPU:5.8% MEM:10.3% DISK_USED:18%
+  판정: cron 실행 시각마다, 그 시각부터 10초 안에 생긴 정상 줄을 센다(1개 이상이면 통과)
+  18:43:01 cron 실행 → 10초 안의 정상 줄 1개
+  18:44:01 cron 실행 → 10초 안의 정상 줄 1개
+  18:45:01 cron 실행 → 10초 안의 정상 줄 1개
 [PASS] 7-4 cron이 agent-admin으로 매분 실행되고, 실행마다 10초 안에 로그 1줄 증가(지난 3회)
 [PASS] 7-5 cron 실행분이 정상 형식이고 방화벽 'status unknown' 오판 없음
 $ sudo ls -l /var/log/agent-app/cron-error.log ; sudo cat /var/log/agent-app/cron-error.log
