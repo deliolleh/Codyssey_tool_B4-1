@@ -10,9 +10,8 @@
 | 제공 앱 | `agent-app-linux-arm64` (arm64 빌드) |
 | 결과물 | 리눅스 환경 설정(SSH·방화벽·계정·권한·환경 변수·cron) + [`bin/monitor.sh`](bin/monitor.sh) |
 | 검증 방법 | [`check.sh`](check.sh)가 맥에서 SSH로 VM에 접속해 섹션별 수용 기준을 검사하고, 출력 원문을 그대로 증거로 남김 |
-| 최종 검증 | 2026-12-24 17:53 ~ 17:54 — **46개 검사 전부 PASS** |
+| 최종 검증 | 2026-12-24 18:44 ~ 18:46 — **46개 검사 전부 PASS** |
 | 증거 | 스크린샷과 같은 실행의 출력 원문: [`docs/evidence/`](docs/evidence/) |
-| 시연 화면 | [`docs/발표.html`](docs/발표.html) — `demo.sh`와 나란히 띄우는 해설 화면. 시연 단계마다 그림이 자동 재생되고, Chrome·Safari에 열어 두면 `demo.sh`가 장면을 함께 넘긴다(내려받아 브라우저로 열기, 오프라인 동작) |
 
 ### 명세 요구 → 적용 → 증거
 
@@ -33,8 +32,7 @@
 |---|---|
 | [`bin/monitor.sh`](bin/monitor.sh) | 결과물: 시스템 관제 스크립트 (VM의 `/opt/agent-app/bin/monitor.sh`로 배포) |
 | [`check.sh`](check.sh) · [`check/`](check/) | 수용 기준 검사 — 맥에서 SSH로 VM을 검사, 결과 원문을 `evidence/`에 저장 |
-| [`demo.sh`](demo.sh) | 시연 스크립트 — 단계마다 명령을 보여주고 Enter로 실행. `--auto`(리허설), `--no-sync`(화면 연동 끄기) |
-| [`docs/발표.html`](docs/발표.html) | 시연 해설 화면 — 터미널(`demo.sh`) 옆에 띄우면 단계에 맞춰 함께 넘어감 |
+| [`demo.sh`](demo.sh) | 시연 스크립트 — 단계마다 명령을 보여주고 Enter로 실행. `--auto`(대기 없이 끝까지), `--from N`(N번 단계부터) |
 | [`docs/evidence/`](docs/evidence/) | 증거: 스크린샷 + 같은 실행의 출력 원문 |
 
 ---
@@ -199,6 +197,7 @@ sudo -iu agent-admin tmux send-keys -t agent /opt/agent-app/app/agent-app-linux-
 | 값은 env 파일 한 곳, 로그인 시 읽을 수 있는 계정만 적용 | 값을 한 곳에서 관리함. agent-core(admin·dev)에만 적용되고 agent-test는 조용히 건너뜀. cron은 로그인 설정을 읽지 않으므로 monitor.sh도 같은 파일을 직접 읽음 |
 | 실행 계정 agent-admin | 운영·관리 역할이고, agent-core 소속이라 키를 읽고 로그를 쓸 수 있음 |
 | tmux 세션 | 명세의 "Ctrl+C로 종료" 방식과 가깝고, Boot 화면이 세션에 남음 |
+| Boot 화면을 `boot.log`로 저장 | Boot 5단계 `[OK]`와 `Agent READY`는 앱을 시작할 때 **화면에 한 번만** 출력됨. tmux 화면 기록은 2,000줄을 넘으면 밀려나 사라지므로, 시작할 때 화면의 처음 40줄을 `/var/log/agent-app/boot.log`에 저장(`pipe-pane`). 앱을 다시 띄울 때마다 새로 써서 **마지막 시작의 기록**만 남음 |
 
 ### 명세와 제공 앱의 차이 (앱 출력에 맞춤)
 
